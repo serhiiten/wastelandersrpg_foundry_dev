@@ -10,7 +10,7 @@
 [![Version]][Version URL]
 [![GNU License]][GNU URL]
 
-Система для [Пустельників](https://sergeyten.notion.site/21de66cd8c78803186b2e9a38f160a4f).
+Система для [Пустельників](https://serhiiten.github.io/wastelanders/rules/).
 
 ## Встановлення
 
