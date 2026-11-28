@@ -47,10 +47,12 @@ export function wikiPages() {
     cache = fs.readdirSync(WIKI.dir).filter((n) => n.endsWith(".md")).map((n) => ({ file: n, text: fs.readFileSync(path.join(WIKI.dir, n), "utf8") }));
   } else {
     const dir = path.join(WIKI.dir, "pages");
-    cache = fs.readdirSync(dir).filter((n) => n.endsWith(".md")).map((n) => {
-      const { meta, body } = frontMatter(fs.readFileSync(path.join(dir, n), "utf8").replace(/\r\n/g, "\n"));
-      return { file: `${notionName(meta.title)} ${meta.notion}.md`, text: `# ${meta.title}\n${body}` };
-    });
+    // `compendium: false` pages are the site's own (the quick start, the reminders; wiki package D-B, 2026-11-28):
+    // never in Notion nor in the compendiums, so the tests do not see them either (like the site's to_notion_layout)
+    cache = fs.readdirSync(dir).filter((n) => n.endsWith(".md"))
+      .map((n) => frontMatter(fs.readFileSync(path.join(dir, n), "utf8").replace(/\r\n/g, "\n")))
+      .filter(({ meta }) => meta.compendium !== "false")
+      .map(({ meta, body }) => ({ file: `${notionName(meta.title)} ${meta.notion}.md`, text: `# ${meta.title}\n${body}` }));
   }
   return cache;
 }
