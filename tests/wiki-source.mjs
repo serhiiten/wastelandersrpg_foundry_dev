@@ -1,7 +1,7 @@
 // Where the tests find the wiki (plan docs/plans/2026-11-28-wiki-pages-plan.md, stage 2; author 2026-11-28: the wiki
 // moves from Notion into the site repository serhiiten/wastelanders). The Node twin of the site's `site/wikisrc.py`.
 //   PUST_WIKI=<path>                  a site repository (with wiki/contents.yml) or a Notion export folder
-//   ../wastelanders-site              the site clone next to the workspace's DEV checkouts (its wiki/, the source)
+//   ../_deploy/wastelanders-pages     the site repository on `main` (its wiki/ is the source since 2026-11-28; `git pull` first)
 //   ../wiki                           the Notion export (2026-11-13…28), the old source
 // Not found: WIKI is null and the tests print their «skip» line (GitHub's runner has neither).
 // A page is found by the start of its Notion file name «<Title without : and .> <notion id>.md», as the tests always did
@@ -13,7 +13,7 @@ import { fileURLToPath } from "node:url";
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 function locate() {
-  const cands = process.env.PUST_WIKI ? [path.resolve(process.env.PUST_WIKI)] : [path.resolve(ROOT, "..", "wastelanders-site"), path.resolve(ROOT, "..", "wiki")];
+  const cands = process.env.PUST_WIKI ? [path.resolve(process.env.PUST_WIKI)] : [path.resolve(ROOT, "..", "_deploy", "wastelanders-pages"), path.resolve(ROOT, "..", "wiki")];
   for (const dir of cands) {
     if (fs.existsSync(path.join(dir, "wiki", "contents.yml"))) return { kind: "site", dir: path.join(dir, "wiki") };
     if (fs.existsSync(path.join(dir, "contents.yml"))) return { kind: "site", dir };
