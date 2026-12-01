@@ -26,7 +26,7 @@ const A = src.indexOf("/* == battle-health: копія == */"), B = src.indexOf(
 if (A < 0 || B < A) throw new Error("app.js: the marks «battle-health» not found");
 const NAMES = ["zeroInvokes", "invokesLine", "SLOT_NAME", "consqPlan", "sceneEndHealth", "writeConsq", "MED_DICE", "medLimit", "medFormula",
   "healLanded", "nextMark", "addConsRed", "pruneConsRed", "addRepair", "TREAT_MEANS", "healCost", "payHeal", "treatPlan", "treatSlots",
-  "applyTreat", "STATE_ASPECTS", "COVER_PREFIX"];
+  "applyTreat", "STATE_ASPECTS", "COVER_PREFIX", "dropSituational", "situationalLine"];
 const H = vm.runInNewContext(src.slice(A, B) + `\n({ ${NAMES.join(", ")} })`, {});
 
 /** Both sides on clones of the same input: results and the mutated inputs equal */
@@ -69,6 +69,13 @@ for (const sit of lists) for (const ko of [undefined, null, 7, {}, { wake: true 
   const run = (fn) => { const s = clone(st), c = { last }; const lines = fn(s, { curHp: () => hp, chem: () => c }, {}); return J([lines, s, c]); };
   ok(run(F.sceneEndHealth) === run(H.sceneEndHealth), `sceneEndHealth(${J(st)}, last ${J(last)}): HTML ${run(H.sceneEndHealth)}, Foundry ${run(F.sceneEndHealth)}`);
 }
+
+// the scene's end takes off every situational aspect (author, 2026-12-01)
+for (const sit of [...lists, [{ t: " А ", inv: 1 }, { t: "", inv: 0 }, { t: "Прикритий: Вася", inv: 0 }]]) for (const last of ["", "Кінець сцени."]) {
+  const run = (fn) => { const s = { sit: clone(sit) }, c = { last }; const r = fn(s, { chem: () => c }); return J([r, s, c]); };
+  ok(run(F.dropSituational) === run(H.dropSituational), `dropSituational(${J(sit)}): HTML ${run(H.dropSituational)}, Foundry ${run(F.dropSituational)}`);
+}
+same("situationalLine", [["А", "Б"]]);
 
 // A7: limits, formulas, marks, landed heal
 const PERKS = [[], ["Медик"], ["Мастак-ремонтник"], ["Медик", "Мастак-ремонтник"]];
@@ -138,12 +145,12 @@ ok(J(hp.P) === J(L.ROLL_PRESETS), `ROLL_PRESETS: HTML ${J(hp.P.map((p) => p.l))}
 ok(J(hp.T) === J(L.CHECK_TYPES.repair), `CHECK_TYPES.repair: HTML ${J(hp.T).slice(0, 120)}, Foundry ${J(L.CHECK_TYPES.repair).slice(0, 120)}`);
 ok(hp.med, "«Ремонт» має ті самі результати, що й «Медична допомога» (той самий масив)");
 
-// the sheet's own scene end: the standard aspects and covers go, the typed ones stay (6.4)
+// the sheet's own scene end: every situational aspect goes, the typed ones too (6.4; author, 2026-12-01)
 sheet.run("st=mergeState(blankState()); st.sit=[{t:'Засідка',inv:2},{t:'Збитий з ніг',inv:0},{t:'Прикритий: Вася',inv:1},{t:'Купи брухту',inv:0},{t:'Без зброї',inv:0}];");
 sheet.act("chem-scene");
 const after = JSON.parse(sheet.run("JSON.stringify({ sit: st.sit, last: chem().last })"));
-ok(J(after.sit) === J([{ t: "Засідка", inv: 0 }, { t: "Купи брухту", inv: 0 }]), `кінець сцени: лишилися написані вручну, без Посилень ${J(after.sit)}`);
-ok(after.last.endsWith("Безкоштовні Посилення знято: «Засідка», «Прикритий: Вася». Аспекти зникли: «Збитий з ніг», «Без зброї», «Прикритий: Вася»."), `кінець сцени: рядки ${after.last}`);
+ok(J(after.sit) === "[]", `кінець сцени: жодного ситуативного аспекту ${J(after.sit)}`);
+ok(after.last.endsWith("Аспекти зникли: «Засідка», «Збитий з ніг», «Прикритий: Вася», «Купи брухту», «Без зброї».") && !after.last.includes("Посилення знято"), `кінець сцени: рядки ${after.last}`);
 
 // .json Foundry → HTML → .json: consRed, ko, medDay and hpRed survive, and both count the same max HP (0.3, 0.9)
 {
