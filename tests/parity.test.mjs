@@ -16,8 +16,6 @@ import { adoptGrants, grantOptions, impSkillOptions } from "../module/rules/skil
 import { actorToState, mergeSystem, planSync, stateToActor } from "../module/rules/character-adapter.mjs";
 import { loadHtmlSheet } from "./html-sandbox.mjs";
 import { pruneConsRed } from "../module/rules/battle-health.mjs";
-import { STATES } from "../module/rules/states.mjs";
-import { isCoverText, dropCovers } from "../module/rules/cover.mjs";
 import { needSiblings } from "./sibling.mjs";
 
 const VERBOSE = process.argv.includes("--verbose");
@@ -325,18 +323,17 @@ function skillSteps(st) {
 
 /**
  * The HTML sheet's own «Кінець сцени» / «Новий день» / «Кінець сесії» is the only end it has, so it does for its character what
- * Foundry's group end does (HTML backport 6.4, 2026-11-25): the sheet's end (controller: the engine + sceneEndHealth), then
- * clearAllStates' part for a character — every standard aspect of STATES and every cover «Прикритий: …» goes, the aspects typed
- * by hand stay; the HTML sheet says it in its end message, «Аспекти зникли: «…».» (the line of Foundry's end card)
+ * Foundry's group end does (HTML backport 6.4, 2026-11-25; every situational aspect, the typed ones too — author, 2026-12-01):
+ * the sheet's end (controller: the engine, dropSituational, sceneEndHealth), then clearAllStates' part for a character, which
+ * finds nothing left; both say «Аспекти зникли: «…».»
  */
 function groupClear(st, L) {
-  const texts = (st.sit || []).map((a) => a.t);
-  const drop = Object.keys(STATES).filter((k) => texts.includes(STATES[k].aspect)).map((k) => STATES[k].aspect);
-  const covers = texts.filter(isCoverText);
-  if (!drop.length && !covers.length) return;
-  st.sit = dropCovers((st.sit || []).filter((a) => !drop.includes(a.t))).list;
+  const gone = (st.sit || []).map((a) => String(a?.t ?? "").trim()).filter(Boolean);
+  if (!(st.sit || []).length) return;
+  st.sit = [];
+  if (!gone.length) return;
   const c = L.chem();
-  c.last = `${String(c.last || "").trim()} Аспекти зникли: ${[...drop, ...covers].map((t) => `«${t}»`).join(", ")}.`.trim();
+  c.last = `${String(c.last || "").trim()} Аспекти зникли: ${gone.map((t) => `«${t}»`).join(", ")}.`.trim();
 }
 /** A step on a prepared state: `prep` is merged into the state on both sides first */
 const withState = (prep, name, html, foundry) => ({
@@ -344,7 +341,7 @@ const withState = (prep, name, html, foundry) => ({
   html: (S) => { S.run(`Object.assign(st, ${JSON.stringify(prep)})`); html(S); },
   foundry: (C, L, st) => { Object.assign(st, clone(prep)); foundry(C, L, st); },
 });
-// 6.4: free invokes made by actions go, the standard aspects and covers go, the typed ones stay; 19+ wakes at 0 HP; the doomed
+// 6.4: every situational aspect goes, the typed ones too (author, 2026-12-01); 19+ wakes at 0 HP; the doomed
 const SIT = [{ t: "Засідка", inv: 2 }, { t: "Збитий з ніг", inv: 0 }, { t: "Прикритий: Вася", inv: 1 }, { t: "Купи брухту", inv: 0 }, { t: "На прицілі", inv: 1 }, { t: "Притиснутий вогнем", inv: 0 }];
 const endSteps = () => ["chem-scene", "chem-day", "chem-session"].flatMap((a) => [
   withState({ sit: SIT, ko: { wake: true }, hpCur: "0" }, `${a} (аспекти, 19+)`, (S) => S.act(a), (C, L, st) => { C.act(a); groupClear(st, L); }),

@@ -56,18 +56,35 @@ const logic = (st) => H.addRepair(createLogic({ st, toast: () => {}, ui: {} }));
   ok(lines[0] === "Безкоштовні Посилення знято: «Сховався за ящиком».", `sceneEndHealth: the line «${lines[0]}»`);
   ok(ownPart(L.chem().last).includes("Безкоштовні Посилення знято"), `the group's card shows it: «${ownPart(L.chem().last)}»`);
 }
-// the sheet's own «Кінець сцени» does the same (controller)
+// the sheet's own «Кінець сцени» / «Новий день» takes off every situational aspect, the typed ones too (author, 2026-12-01)
 {
   const st = fresh();
-  st.sit = [{ t: "Сховався", inv: 2 }];
+  st.sit = [{ t: "Сховався", inv: 2 }, { t: "Збитий з ніг", inv: 0 }, { t: "Прикритий: Вася", inv: 0 }];
   const L = logic(st);
   createController(st, L).act("chem-scene", {});
-  eq(st.sit[0].inv, 0, "sheet's chem-scene: invokes 0");
-  ok(/Посилення знято/.test(L.chem().last), "sheet's chem-scene: said");
+  eq(st.sit, [], "sheet's chem-scene: every situational aspect gone");
+  ok(/Аспекти зникли: «Сховався», «Збитий з ніг», «Прикритий: Вася»\./.test(L.chem().last), `sheet's chem-scene: said «${L.chem().last}»`);
+  ok(!/Посилення знято/.test(L.chem().last), "sheet's chem-scene: the invokes not named twice");
   const st2 = fresh(); st2.sit = [{ t: "Х", inv: 1 }];
   const L2 = logic(st2);
   createController(st2, L2).act("chem-day", {});
-  eq(st2.sit[0].inv, 0, "sheet's chem-day: invokes 0");
+  eq(st2.sit, [], "sheet's chem-day: aspects gone");
+  const st3 = fresh(); st3.sit = [{ t: "Х", inv: 0 }];
+  st3.cons = { l: "Подряпина", m: "", m2: "", h: "" };
+  const L3 = logic(st3);
+  createController(st3, L3).act("chem-session", {});
+  eq(st3.sit, [], "sheet's chem-session: aspects gone");
+  ok(st3.cons.l === "Подряпина", "sheet's chem-session: an untreated consequence stays");
+}
+// dropSituational on its own
+{
+  const st = { sit: [{ t: " А ", inv: 1 }, { t: "", inv: 0 }] }, c = { last: "Кінець сцени." };
+  eq(H.dropSituational(st, { chem: () => c }), ["А"], "dropSituational: the names");
+  eq(st.sit, [], "dropSituational: empty");
+  ok(c.last === "Кінець сцени. Аспекти зникли: «А».", `dropSituational: the line «${c.last}»`);
+  const st2 = {}, c2 = { last: "x" };
+  eq(H.dropSituational(st2, { chem: () => c2 }), [], "dropSituational: no list");
+  ok(c2.last === "x" && st2.sit === undefined, "dropSituational: nothing written");
 }
 
 /* ---------- A6 ---------- */
