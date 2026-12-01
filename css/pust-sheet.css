@@ -2051,3 +2051,12 @@
 .pust-caravan .pust-cgc .pust-csum.hurt { color: var(--pu-red); }
 .pust-cgc .pust-cact { display: flex; margin-left: auto; min-width: 0; }
 .pust-cgc .pust-cact:empty { display: none; }
+
+/* Compact sheets' density (author, 2026-12-02: «забагато порожнього між блоками»): one 6 px step between the blocks, the
+   flex gap of .pust-compact; the blocks' own margins (6 + 10 px on top of it) and the inner headings' extra space go.
+   The full sheets keep their spacing. */
+.pust-compact > .pust-block, .pust-compact > .pust-quickbar, .pust-compact > .pust-ccmp-quick, .pust-compact > .pust-cmp-asps { margin: 0 !important; }
+.pust-compact .pust-quickbar > .pust-qsit, .pust-compact .pust-quickbar > .pust-qstat { margin-top: 0; }
+.pust-compact > .pust-block > h3 { margin-bottom: 2px !important; }
+.pust-compact .pust-cmp-prows { margin-top: 0; }
+.pust-compact .pust-ccmp-sum { margin-bottom: 4px; }

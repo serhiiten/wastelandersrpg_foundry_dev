@@ -156,6 +156,26 @@ const make = (cons, consT) => {
   ok(L.treatedDueText(null) === "", "text: none");
   ok(L.treatedDue("m") === null, "due: nothing treated");
 }
+// the sheet's status rows: the short mark (mockup Б, 2026-12-02), the whole sentence in the tooltip; untreated: neither
+{
+  const T = make({ l: "а", m: "б", h: "в", m2: "" }, { l: true, m: true, h: true });
+  const H = "⌛︎ ";
+  const rows = () => T.L.statusChips(Rc.compute(T.st)).filter((x) => /наслідок:/.test(x[1]));
+  const want = (r, text, tip) => ok(r && r[1] === text && r[2] === tip, `row «${r?.[1]}» / «${r?.[2]}» ≠ «${text}» / «${tip}»`);
+  let r = rows();
+  want(r[0], `Легкий наслідок: а (${H}до кінця наст. сцени)`, "Проліковано: зникне наприкінці наступної сцени (або наступного дня).");
+  want(r[1], `Середній наслідок: б (${H}до кінця наст. сесії)`, "Проліковано: зникне наприкінці наступної сесії.");
+  want(r[2], `Тяжкий наслідок: в (${H}до кінця 2-ї сесії)`, "Проліковано: зникне наприкінці другої сесії після цієї.");
+  T.scene(); T.session();
+  r = rows();
+  want(r[0], `Середній наслідок: б (${H}до кінця сесії)`, "Проліковано: зникне наприкінці цієї сесії.");
+  want(r[1], `Тяжкий наслідок: в (${H}до кінця наст. сесії)`, "Проліковано: зникне наприкінці наступної сесії.");
+  const U = make({ l: "а" }, { l: true }); U.scene();
+  ok(U.L.statusChips(Rc.compute(U.st)).some((x) => x[1] === `Легкий наслідок: а (${H}до кінця сцени)`), "light, its last scene: «до кінця сцени»");
+  const N = make({ m: "б" }, {});
+  const n = N.L.statusChips(Rc.compute(N.st)).find((x) => /наслідок:/.test(x[1]));
+  ok(n && n[1] === "Середній наслідок: б" && n.length === 2, `untreated: no mark, no tooltip (${JSON.stringify(n)})`);
+}
 // a fresh tick: light «next scene», moderate «next session», heavy «second session after this»
 {
   const T = make({ l: "а", m: "б", h: "в" }, { l: true, m: true, h: true });

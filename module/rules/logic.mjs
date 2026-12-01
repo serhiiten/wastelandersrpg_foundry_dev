@@ -329,6 +329,14 @@ function treatedDueText(d){
   if(d.unit==='scene') return d.left>0 ? 'зникне наприкінці наступної сцени (або наступного дня)' : 'зникне наприкінці цієї сцени';
   return d.left>=2 ? 'зникне наприкінці другої сесії після цієї' : d.left===1 ? 'зникне наприкінці наступної сесії' : 'зникне наприкінці цієї сесії';
 }
+/* Коротка позначка відліку для статусів аркуша (макет Б, 2026-12-02, рішення диспетчера за дорученням автора); повне
+   речення — у підказці. Годинник у текстовому вигляді (U+231B U+FE0E): кольорове емодзі на рожевому чипі не видно */
+function treatedDueShort(d){
+  if(!d) return '';
+  const t = d.unit==='scene' ? (d.left>0 ? 'до кінця наст. сцени' : 'до кінця сцени')
+    : d.left>=2 ? 'до кінця 2-ї сесії' : d.left===1 ? 'до кінця наст. сесії' : 'до кінця сесії';
+  return '⌛︎ '+t;
+}
 /* Рядки відліку для повідомлення кінця (і картки кінця в чаті): лише ті, що рахуються цією одиницею (автор, 2026-12-01, макет В) */
 function treatedDueLines(unit){
   const N={l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'}; const out=[];
@@ -1499,7 +1507,7 @@ const QUICK_ASPECTS = [['noKnock','Збитий з ніг','Персонажа �
 function statusChips(d){
   const out=[]; let src=null; const add=(c,t,tip)=>{ const x=tip?[c,t,tip]:[c,t]; if(src) x.src=src; out.push(x); }; const c=chem();
   if(curHp(d)<=0) add('bad','0 ОЗ — вибув зі сцени');
-  ['l','m','m2','h'].forEach(k=>{ if((k!=='m2'||d.medSlots>1) && String(st.cons[k]||'').trim()) add('bad',({l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'})[k]+' наслідок: '+String(st.cons[k]).trim()+((st.consT||{})[k]?' (проліковано, '+treatedDueText(treatedDue(k))+')':'')); /* відлік (автор, 2026-12-01, макет В) */ });
+  ['l','m','m2','h'].forEach(k=>{ if((k!=='m2'||d.medSlots>1) && String(st.cons[k]||'').trim()) { const due=(st.consT||{})[k]?treatedDue(k):null; add('bad',({l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'})[k]+' наслідок: '+String(st.cons[k]).trim()+(due?' ('+treatedDueShort(due)+')':''), due?'Проліковано: '+treatedDueText(due)+'.':''); } /* відлік (автор, 2026-12-01, макет В); коротко з підказкою (макет Б, 2026-12-02) */ });
   if(d.hpRed) add('bad','Макс. ОЗ −'+d.hpRed+' (невдале лікування)');
   c.addictions.forEach(a=>add('bad','Залежність: '+a.drug+(a.incurable?' (невиліковна)':'')));
   const un=unsatAddictions(); const ap=addictionPenalty(un.length); if(ap.t) add('bad','Без дози: '+ap.t);
@@ -1569,6 +1577,7 @@ function statusChips(d){
     TREAT_SESSIONS,
     treatedDue,
     treatedDueText,
+    treatedDueShort,
     treatedDueLines,
     healTreated,
     endScene,
