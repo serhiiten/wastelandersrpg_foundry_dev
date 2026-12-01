@@ -114,5 +114,79 @@ const make = (cons, consT) => {
   ok(s.cons.h === "" && !s.consT.h, "saved: heavy gone at the end of the second session after the treatment");
 }
 
+// the visible countdown (author, 2026-12-01; Fable's verdict; docs/plans/2026-12-01-treated-countdown.md): treatedDue says
+// what the next end does, and healTreated takes the consequence off by the same function — on every step of random walks
+{
+  const will = (kind, d) => (d.unit === "scene" ? kind !== "scene" || d.left === 0 : kind === "session" && d.left === 0);
+  let seed = 7;
+  const rnd = (n) => { seed = (seed * 1103515245 + 12345) % 2147483648; return seed % n; };
+  const STEPS = ["scene", "scene", "scene", "day", "session", "session", "reset", "untick", "tick"];
+  let walks = 0, ends = 0;
+  for (const k of ["l", "m", "m2", "h"]) {
+    for (let w = 0; w < 60; w++) {
+      const T = make({ [k]: "рана" }, { [k]: true });
+      for (let i = 0; i < rnd(4); i++) T.L.chemAct("chem-session", { dataset: {} }); // start in a later session
+      walks++;
+      for (let i = 0; i < 14 && T.st.cons[k]; i++) {
+        const step = STEPS[rnd(STEPS.length)];
+        if (step === "reset") { T.L.chemAct("chem-reset", { dataset: {} }); continue; }
+        if (step === "untick") { T.st.consT[k] = false; continue; }
+        if (step === "tick") { T.st.consT[k] = true; continue; }
+        const d = T.L.treatedDue(k);
+        const want = d ? will(step, d) : false;
+        T[step]();
+        ends++;
+        const gone = T.st.cons[k] === "";
+        ok(gone === want, `${k} walk ${w} step ${i} ${step}: due ${JSON.stringify(d)}, gone ${gone}`);
+        if (d) ok(T.L.treatedDueText(d).startsWith("зникне наприкінці "), `${k}: the text «${T.L.treatedDueText(d)}»`);
+      }
+    }
+  }
+  ok(walks === 240 && ends > 1000, `countdown walks ${walks}, ends ${ends}`);
+}
+// the texts, keyed by (unit, left)
+{
+  const { L } = make({}, {});
+  const t = (unit, left) => L.treatedDueText({ unit, left });
+  ok(t("scene", 1) === "зникне наприкінці наступної сцени (або наступного дня)", "text: scene 1");
+  ok(t("scene", 0) === "зникне наприкінці цієї сцени", "text: scene 0");
+  ok(t("session", 2) === "зникне наприкінці другої сесії після цієї", "text: session 2");
+  ok(t("session", 1) === "зникне наприкінці наступної сесії", "text: session 1");
+  ok(t("session", 0) === "зникне наприкінці цієї сесії", "text: session 0");
+  ok(L.treatedDueText(null) === "", "text: none");
+  ok(L.treatedDue("m") === null, "due: nothing treated");
+}
+// a fresh tick: light «next scene», moderate «next session», heavy «second session after this»
+{
+  const T = make({ l: "а", m: "б", h: "в" }, { l: true, m: true, h: true });
+  ok(JSON.stringify([T.L.treatedDue("l"), T.L.treatedDue("m"), T.L.treatedDue("h")]) === JSON.stringify([{ unit: "scene", left: 1 }, { unit: "session", left: 1 }, { unit: "session", left: 2 }]), "due right after the tick");
+  T.scene();
+  ok(T.L.treatedDue("l").left === 0 && T.L.treatedDue("m").left === 1 && T.L.treatedDue("h").left === 2, "after the treatment's scene: light «цієї сцени», the others unchanged");
+}
+// «Скинути лічильники» keeps what is left (the playtest's likely cause: session 1 against a stamp of session 4 never came)
+{
+  const T = make({ m: "вивих", h: "опік" }, {});
+  T.session(); T.session(); T.session(); // session 4
+  T.st.consT.m = true; T.st.consT.h = true;
+  T.scene(); // the stamps: session 4
+  ok(T.L.treatedDue("m").left === 1 && T.L.treatedDue("h").left === 2, "before the reset: 1 and 2 sessions");
+  T.L.chemAct("chem-reset", { dataset: {} });
+  ok(T.L.chem().session === 1, "reset: session 1");
+  ok(T.L.treatedDue("m").left === 1 && T.L.treatedDue("h").left === 2, `after the reset: still 1 and 2 (${JSON.stringify(T.st.consAt)})`);
+  T.session();
+  ok(T.st.cons.m === "вивих" && T.st.cons.h === "опік", "after the reset: one session — both stay");
+  T.session();
+  ok(T.st.cons.m === "" && T.st.cons.h === "опік", "after the reset: moderate gone at the end of the next session");
+  T.session();
+  ok(T.st.cons.h === "", "after the reset: heavy gone at the end of the second session");
+}
+// a new consequence written into a slot drops the old clock (rules/battle-health.mjs writeConsq)
+{
+  const { writeConsq } = await import("../module/rules/battle-health.mjs");
+  const st = { cons: { l: "", m: "", m2: "", h: "" }, consT: { m: false }, consAt: { m: { scene: 3, session: 1 } } };
+  writeConsq(st, { kind: "slot", k: "m" }, "Перелом");
+  ok(!st.consAt.m, "writeConsq: the old clock gone");
+}
+
 console.log(failures ? `FAIL (${failures})` : `OK (${checks} checks)`);
 if (failures) process.exitCode = 1;

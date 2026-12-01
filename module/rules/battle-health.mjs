@@ -122,6 +122,7 @@ export function writeConsq(st, plan, name) {
   if (String(st.cons?.[plan.k] ?? "").trim()) return { ok: false, msg: "Цей слот уже зайнято." };
   st.cons = { ...(st.cons || {}), [plan.k]: t };
   st.consT = { ...(st.consT || {}), [plan.k]: false };
+  if (st.consAt?.[plan.k]) { st.consAt = { ...st.consAt }; delete st.consAt[plan.k]; } // a new consequence: no clock of the old one
   return { ok: true, msg: `${SLOT_NAME[plan.k][0].toUpperCase()}${SLOT_NAME[plan.k].slice(1)} наслідок «${t}» записано.` };
 }
 
