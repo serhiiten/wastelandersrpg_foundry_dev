@@ -79,5 +79,40 @@ const make = (cons, consT) => {
   ok(T.st.cons.m === "вивих", "untreated again: stays");
 }
 
+// the playtest's path (2026-12-01): the tick «проліковано» on the sheet, then the GM's group ends, the character saved to a
+// Foundry actor and read back between every step (character-adapter: consAt lives in system.engine.extra), as runAction does
+{
+  const { stateToActor, actorToState, mergeSystem, planSync } = await import("../module/rules/character-adapter.mjs");
+  const H = await import("../module/rules/battle-health.mjs");
+  const { GROUP_END } = await import("../module/rules/group-end.mjs");
+  const J = (o) => JSON.parse(JSON.stringify(o));
+  const st0 = Rc.blankState();
+  st0.species = "human"; st0.name = "Т";
+  st0.cons = { l: "Синець", m: "Перелом", m2: "", h: "Опік" };
+  st0.consT = { l: false, m: false, m2: false, h: false };
+  const actor = J(stateToActor(st0));
+  actor.items.forEach((it, i) => (it._id = "i" + i));
+  const run = (fn) => {
+    const st = actorToState(J(actor), { withIds: true });
+    const L = createLogic({ st, toast: () => {} });
+    fn(st, L);
+    H.pruneConsRed(st);
+    actor.system = mergeSystem(actor.system, planSync(actor, st).system);
+    return actorToState(J(actor));
+  };
+  const end = (kind) => run((st, L) => { L[GROUP_END[kind].fn](); H.dropSituational(st, L); H.sceneEndHealth(st, L, Rc.compute(st)); });
+  run((st) => { st.consT = { ...st.consT, l: true, m: true, h: true }; });
+  let s = end("scene");
+  ok(s.cons.l === "Синець" && s.cons.m && s.cons.h, "saved: all stay at the end of the treatment's scene");
+  s = end("scene");
+  ok(s.cons.l === "" && s.cons.m === "Перелом", "saved: light gone at the end of the next scene");
+  s = end("session");
+  ok(s.cons.m === "Перелом" && s.cons.h === "Опік", "saved: moderate and heavy stay through the treatment's session");
+  s = end("session");
+  ok(s.cons.m === "" && s.cons.h === "Опік", "saved: moderate gone at the end of the next session");
+  s = end("session");
+  ok(s.cons.h === "" && !s.consT.h, "saved: heavy gone at the end of the second session after the treatment");
+}
+
 console.log(failures ? `FAIL (${failures})` : `OK (${checks} checks)`);
 if (failures) process.exitCode = 1;
