@@ -34,6 +34,21 @@ const int = (v, d = 0) => { const n = parseInt(v, 10); return Number.isFinite(n)
 const HP_MAX = 999;
 const clone = (list) => (list ?? []).map((x) => ({ ...x }));
 
+/**
+ * The enemy's kind as the battle generator knows it (its name pool), however the enemy was added (author, 2026-12-01:
+ * every enemy gets the same card): the kind remembered from a first random name, a group's face on its token, the
+ * token's base actor, the card's own name, the compendium card it was made from. The first one the generator knows
+ * wins; none — the first name, as before (an enemy made by hand: no pool).
+ */
+export function enemyKindRecord(doc) {
+  const sys = game.system.id;
+  const src = (d) => { const u = d?._stats?.compendiumSource; try { return u ? fromUuidSync(u, { strict: false })?.name : null; } catch { return null; } };
+  const tok = doc.isToken ? doc.token : null;
+  const names = [doc.getFlag(sys, "baseName"), tok?.getFlag(sys, "kind"), tok?.baseActor?.name, doc.name, src(doc), src(tok?.baseActor)].filter(Boolean);
+  for (const n of names) { const r = generatorRecord(T(), n); if (r) return { record: r, base: n }; }
+  return { record: { name: names[0] ?? "" }, base: names[0] ?? "" };
+}
+
 /** The user plays a character with the perk «Спостережливість» (their Player Character, or any character they own) */
 function observantUser() {
   if (game.user.isGM) return false;
@@ -118,9 +133,7 @@ export class WastelandersEnemySheet extends HandlebarsApplicationMixin(ActorShee
       cats: CATS.map((k) => ({ k, l: CAT_LABEL[k], sel: k === v.cat })), catGuide: CAT_GUIDE[v.cat]?.txt ?? "",
     });
     // a random name only for kinds with a name pool (humanoids)
-    // the kind's name: a token's own actor carries its personal name, the base actor the kind's
-    const base = doc.getFlag(game.system.id, "baseName") || (doc.isToken ? doc.token?.baseActor?.name : null) || doc.name;
-    context.canName = editable && !!T().battle.enemyName(generatorRecord(T(), base) ?? { name: base }, new Set());
+    context.canName = editable && !!T().battle.enemyName(enemyKindRecord(doc).record, new Set());
     if (edit) {
       this.#presets();
       context.atkPresets = this.#attackPresets.map(([g, list], gi) => ({ g, items: list.map((a, k) => ({ v: `${gi}:${k}`, n: a.n, d: a.d })) }));
@@ -397,21 +410,20 @@ export class WastelandersEnemySheet extends HandlebarsApplicationMixin(ActorShee
 
   static async #onPickImg() {
     const Picker = foundry.applications.apps.FilePicker.implementation;
-    await new Picker({ type: "image", current: this.document.img, callback: (path) => this.document.update({ img: path }) }).browse();
+    // the picture chosen on the card goes onto its token too (playtest 2026-12-01; WastelandersActor#_onUpdate)
+    await new Picker({ type: "image", current: this.document.img, callback: (path) => this.document.update({ img: path }, { pustImgToToken: true }) }).browse();
   }
 
   static async #onRndName() {
     const sys = game.system.id;
     const doc = this.document;
-    const base = doc.getFlag(sys, "baseName") || (doc.isToken ? doc.token?.baseActor?.name : null) || doc.name;
+    const { record, base } = enemyKindRecord(doc);
     const used = new Set([...game.actors.filter((a) => a.type === "enemy").map((a) => a.name), ...(canvas.scene?.tokens.map((t) => t.name) ?? [])]);
-    const n = T().battle.enemyName(generatorRecord(T(), base) ?? { name: base }, used);
+    const n = T().battle.enemyName(record, used);
     if (!n) return notify.info("Для цього супротивника немає пулу особистих імен.");
     const upd = { name: n };
     if (!this.document.getFlag(sys, "baseName")) upd[`flags.${sys}.baseName`] = base;
-    await this.document.update(upd);
-    // an unlinked token: its nameplate follows
-    if (doc.isToken && doc.token) await doc.token.update({ name: n });
+    await this.document.update(upd); // the token's nameplate follows (WastelandersActor#_onUpdate)
   }
 
   /** «Видимий / Прихований»: players may open a read-only card only while it is open */

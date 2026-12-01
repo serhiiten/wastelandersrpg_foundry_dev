@@ -54,6 +54,7 @@ import { mountEndRow } from "./applications/battle-panel.mjs";
 import { registerGmMoveAlert } from "./applications/gm-move-alert-ui.mjs";
 import { loadCatalogDescriptions } from "./applications/catalog-descriptions.mjs";
 import { ensureMapScene, ensureBattleScene } from "./helpers/default-scene.mjs";
+import { onceAtATime } from "./helpers/once-at-a-time.mjs";
 import { autoStartTour, ensureHelpJournal, registerSystemTours, registerTourEnricher, skipFoundryWelcome } from "./tours/tours.mjs";
 
 /* The book's descriptions over attribute and skill names (`data-pust-tip`): left-aligned, after 1 s of hovering — Foundry's
@@ -535,6 +536,9 @@ Hooks.on("deleteActor", async (actor) => {
   }
   // the battle's own folder, once empty, goes too («Битви» itself stays)
   const folder = actor.folder;
-  if (actor.type === "enemy" && folder && folder.name !== BATTLES && inBattles(folder)
-    && game.folders.has(folder.id) && !folder.contents.length && !folder.children?.length) await folder.delete().catch(() => {}); // a folder deleted with its contents is gone already
+  if (actor.type !== "enemy" || !folder || folder.name === BATTLES || !inBattles(folder)) return;
+  // several of its actors deleted together each find it empty: only the first deletes it (playtest 2026-12-01, «Folder … does not exist»)
+  await onceAtATime(`folder:${folder.id}`, async () => {
+    if (game.folders.has(folder.id) && !folder.contents.length && !folder.children?.length) await folder.delete().catch(() => {}); // a folder deleted with its contents is gone already
+  });
 });

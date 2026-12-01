@@ -272,6 +272,10 @@ export class WastelandersActor extends Actor {
     }
     // ...and the tokens already on the scenes follow
     if ((WastelandersActor.TOKEN_TYPES.includes(this.type) || this.type === "place") && "name" in changed) WastelandersActor.renameTokens(this);
+    // an enemy's card renamed or given a picture by hand: its own token follows (playtest 2026-12-01)
+    if (this.type === "enemy" && ("name" in changed || (options.pustImgToToken && "img" in changed))) {
+      WastelandersActor.syncEnemyToken(this, { name: "name" in changed, img: !!options.pustImgToToken && "img" in changed });
+    }
     // a place's kind changed: its icon follows
     if (this.type === "place" && foundry.utils.hasProperty(changed, "system.kind")) WastelandersActor.syncPlaceTexture(this);
     // a caravan's token picture follows its transport
@@ -303,6 +307,30 @@ export class WastelandersActor extends Actor {
     for (const scene of game.scenes) {
       // only linked tokens: unlinked ones (the battle generator's enemies) carry names of their own
       const ups = scene.tokens.filter((t) => t.actorId === actor.id && t.actorLink && t.name !== actor.name).map((t) => ({ _id: t.id, name: actor.name }));
+      if (ups.length) await scene.updateEmbeddedDocuments("Token", ups);
+    }
+  }
+
+  /**
+   * An enemy's name or picture changed on its card (author, 2026-12-01): the token of that card takes it, namesakes don't.
+   * A token's own actor (unlinked, the usual enemy on a scene): that one token. A world actor: its prototype token
+   * (tokens placed later) and its linked tokens; its unlinked tokens keep their own names and faces.
+   */
+  static async syncEnemyToken(actor, { name = false, img = false } = {}) {
+    const up = {};
+    if (name && actor.name) up.name = actor.name;
+    if (img && actor.img) up["texture.src"] = actor.img;
+    if (actor.isToken) {
+      const tok = actor.token;
+      if (tok && Object.entries(up).some(([k, v]) => foundry.utils.getProperty(tok, k) !== v)) await tok.update(up);
+      return;
+    }
+    const proto = {};
+    for (const [k, v] of Object.entries(up)) if (foundry.utils.getProperty(actor.prototypeToken, k) !== v) proto[`prototypeToken.${k}`] = v;
+    if (Object.keys(proto).length) await actor.update(proto);
+    if (!img) return; // names of linked tokens: renameTokens
+    for (const scene of game.scenes) {
+      const ups = scene.tokens.filter((t) => t.actorId === actor.id && t.actorLink && t.texture.src !== actor.img).map((t) => ({ _id: t.id, "texture.src": actor.img }));
       if (ups.length) await scene.updateEmbeddedDocuments("Token", ups);
     }
   }

@@ -54,11 +54,15 @@ export const OPPONENT_ALIASES = {
  *  «Бандити, мафіозі, …»); T = createTerminal() */
 export function generatorRecord(T, name) {
   const BT = T.battle.BT;
+  // dashes compared as one: the generator writes «Супермутант‑рейдер» with a non-breaking one, the compendium with «-»
+  // (playtest 2026-12-01: those cards had no random-name button)
+  const n = dashes(name);
   for (const fk of Object.keys(BT.DB)) for (const c of BT.ORDER) for (const e of BT.DB[fk][c] || []) {
-    if (e.name === name || opponentName(e.name) === name) return e;
+    if (dashes(e.name) === n || dashes(opponentName(e.name)) === n) return e;
   }
   return null;
 }
+const dashes = (s) => String(s ?? "").replace(/[‐-―]/g, "-");
 
 /** The compendium name to look for */
 export const opponentName = (name) => OPPONENT_ALIASES[String(name).replace(/[‐-―]/g, "-")] || OPPONENT_ALIASES[name] || name;

@@ -196,5 +196,18 @@ if (missing.length) fail(`generator enemies not in the opponents compendium (add
 
 console.log(`Термінал: ${inventory} елементів у переліку (${Object.keys(SKIP).length} свідомо інакше); прогонів ${runs} × 4 генератори; битв з подорожі ${travelBattles}`);
 console.log(`Супротивників генератора ${new Set(all.map((e) => e.name)).size}, з них у компендіумі «opponents»: ${new Set(all.map((e) => e.name)).size - missing.length}${missing.length ? ` (решта з даних генератора: ${missing.slice(0, 8).join(", ")}${missing.length > 8 ? "…" : ""})` : ""}`);
+// Robots' names (author, 2026-12-01): «walking» robots get their pool, no rank; turrets, eyes, Вертиберд and БТР none
+{
+  const pool = new Set();
+  for (let i = 0; i < 400; i++) pool.add(T.battle.enemyName({ name: "Протектрон" }));
+  if (pool.size !== 30) fail(`robots: ${pool.size} names drawn, 30 expected`);
+  for (const n of ["Кур'єр, що Запізнився", "Цінник 99,99"]) if (!pool.has(n)) fail(`robots: «${n}» (with its comma) not drawn whole`);
+  const walk = ["Протектрон", "Містер Помічник", "Секʼюритрон", "Робомозок", "Робо-скорпіон Mk1", "Протектрон Братства", "Містер Сміливець Анклаву"];
+  for (const k of walk) if (!pool.has(T.battle.enemyName({ name: k }))) fail(`robots: «${k}» has no name from the robots' pool`);
+  for (const k of ["Турель", "Важка турель", "Робооко", "Бум-око", "Вертиберд Анклаву", "Вертиберд Братства", "БТР Братства Сталі"]) {
+    if (T.battle.enemyName({ name: k })) fail(`robots: «${k}» got a name, none expected`);
+  }
+}
+
 console.log(failures ? `FAIL (${failures})` : "OK");
 process.exit(failures ? 1 : 0);
