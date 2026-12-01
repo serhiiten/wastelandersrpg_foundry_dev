@@ -20,7 +20,7 @@ import { clampShare, effectTargetIdle, evenSplit, splitBlock, splitLeft } from "
 import { offer as fxOffer, effectOf, effectText, toggle as fxToggle, keep as fxKeep, hitFx } from "../rules/attack-effects.mjs";
 import { activeCover, isCoverText } from "../rules/cover.mjs";
 import { pendOf, answerPending, openRowOf } from "./pending-attack.mjs";
-import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT } from "../rules/dodge.mjs";
+import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
 import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
 import { checkFlag } from "../rules/gm-move-alert.mjs";
@@ -191,7 +191,7 @@ function pickedKey(L, r, v) {
  * size for 3 s, and the second press replaces; opened without a button (a macro, a link) the panel says so in a line, and the
  * same opening again within 3 s replaces. Returns the panel (the attack card binds its avoidance to it).
  */
-export function openCheckPanel(actor, preset = {}, { btn = null } = {}) {
+export function openCheckPanel(actor, preset = {}, { btn = null, pend = null, roll = false } = {}) {
   const dockBtn = document.querySelector("#pust-mapdock .pust-md-check");
   const route = routeOf({ isGM: game.user.isGM, owned: ownCharacters().includes(actor), dockReady: !!dockBtn && !dockBtn.hidden });
   let app;
@@ -213,8 +213,15 @@ export function openCheckPanel(actor, preset = {}, { btn = null } = {}) {
     app.render({ force: true }).then(() => dockBtn?.classList.toggle("on", dockCheckOpen()));
     return app;
   }
-  app.preset(preset);
-  app.render({ force: true }).then(() => dockBtn?.classList.toggle("on", dockCheckOpen()));
+  // the attack card's «Уникнути» (author, 2026-12-01, playtest): bound to its row and rolled at once, the result shown; not
+  // again for a row whose roll is already on its way (the panel then offers «Надіслати результат ще раз»)
+  const rollNow = roll && app.rollsFor(pend);
+  if (pend) app.bindPend(pend);
+  if (!roll || rollNow) app.preset(preset);
+  app.render({ force: true }).then(async () => {
+    dockBtn?.classList.toggle("on", dockCheckOpen());
+    if (rollNow) await app.rollNow();
+  });
   return app;
 }
 
@@ -290,6 +297,19 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   /** the verdict on its way to the GM (A1), for an ОД press that must wait for it (П3 3.3) */
   #sendP = null;
   bindPend(b) { this.#pend = b?.msg && b?.row ? { msg: b.msg, row: b.row } : null; return this; }
+  /** The card's «Уникнути» may roll for this row now (not while its roll is already sent) */
+  rollsFor(b) { return dodgeRollsNow(this.#sent, b?.msg, b?.row); }
+  /** «Кинути перевірку» pressed by the attack card's «Уникнути» (author, 2026-12-01): the set-up folds, the result in view */
+  async rollNow() {
+    this.#setupOpen = false;
+    // the hand-set Посилення / Послаблення / модифікатор of the previous check don't ride on it (Fable, 2026-12-01); the
+    // automatic conditions (states, cover, the roar) count as on any roll
+    const { L } = evaluate(this.actor);
+    const R = this.#load(L);
+    R.boost = 0; R.pen = 0; R.mod = 0;
+    this.#save(L);
+    await this.#run("click", { tagName: "BUTTON", dataset: { r: "roll" } });
+  }
   /** The bound attack and the verdict sent belong to the character shown: both go when the dock shows another one */
   dropPend() { this.#pend = null; this.#sent = null; }
   get pendMsgId() { return this.#pend?.msg ?? null; }
@@ -351,8 +371,8 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (row.status === "wait" && sent && this.#sending) tail = `<span class="pust-pendbar-st">Кидок надіслано Доглядачу…</span>`;
     else if (row.status === "wait" && sent) tail = `<button type="button" class="btn rust pust-pendbar-go" data-pend-send>Надіслати результат ще раз</button><span class="pust-pendbar-st">Доглядач ще не отримав твій кидок.</span>`;
     else if (row.status === "wait") tail = `<span class="pust-pendbar-st">Кидай уникнення ${ATTR_SHORT[pend.attr] ?? "ВП"}.</span>`;
-    else if (row.status === "rolled") tail = `<button type="button" class="btn rust pust-pendbar-go" data-pend-apply>${esc(rowDeal(pend, row).label)}</button>`
-      + `<span class="pust-pendbar-st">Спершу можеш викликати аспект.</span>`;
+    else if (row.status === "rolled") tail = `<button type="button" class="btn rust pust-pendbar-go pust-waits" data-pend-apply>${esc(rowDeal(pend, row).label)}</button>`
+      + `<span class="pust-pendbar-st">Або виклич аспект: шкоду за новим результатом буде застосовано одразу.</span>`;
     else tail = `<span class="pust-pendbar-st">${esc(rowText(row, pend.attr))}</span>`;
     return `<div class="pust-pendbar${rowClosed(row) ? " done" : ""}"><i class="fa-solid fa-shield-halved"></i><span>${what}</span>${tail}</div>`;
   }
@@ -864,12 +884,22 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       // css/pust-check.css scroll-margin)
       el.querySelector('.pust-roller .rres button[data-r="dmg"]')?.scrollIntoView({ block: "nearest" });
     }
+    // the avoidance's «Отримати…» / «Надіслати результат ще раз» over the result (author, 2026-12-01): when it appears it
+    // comes into view — on a 768 px screen the scroll to the result had left it above the fold (live check, 1366×768)
+    const key = this.#goKey();
+    if (key && key !== this.#goSeen) el.querySelector(".pust-pendbar")?.scrollIntoView({ block: "nearest" });
+  }
+  /** the strip's button shown now (its row and kind), or null; remembered once a render has finished scrolling */
+  #goSeen = null;
+  #goKey() {
+    const go = this.element?.querySelector(".pust-pendbar :is([data-pend-apply], [data-pend-send])");
+    return go ? `${this.#pend?.msg}|${this.#pend?.row}|${go.matches("[data-pend-apply]") ? "a" : "s"}` : null;
   }
 
   _onRender(context, options) {
     super._onRender(context, options);
     this.#restoreScroll();
-    requestAnimationFrame(() => { this.#restoreScroll(); this.#toResult = false; this.#scrolls = null; });
+    requestAnimationFrame(() => { this.#restoreScroll(); this.#toResult = false; this.#scrolls = null; this.#goSeen = this.#goKey(); });
     const root = this.element.querySelector(".pust-roller");
     // «?» (author, 2026-11-17): the tour «Зробити перевірку» in «Довідка Foundry», at the result once there is one
     if (!this.actor.pustTourDemo) addHelpButton(this, () => ["pl-check", this.element.querySelector(".rres") ? "result" : "attr"]);
@@ -1304,6 +1334,14 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // П3 3.3 (author, 2026-11-22): with «ОД за невдачу нараховується само» off, the ОД button of a failed avoidance accepts
     // the failure — the waiting attack's full damage lands, as «Отримати повну шкоду» would
     if (kind === "click" && key === "xp" && !autoXpOn() && node?.dataset?.k !== "sav" && nl?.type === "dodge" && nl.verdict === 0 && this.#sent?.time === nl.time) {
+      const to = this.#sent;
+      if (this.#sendP) await this.#sendP.catch(() => {});
+      await answerPending(to.msg, to.row, { op: "apply" });
+      if (this.rendered) this.render();
+    }
+    // an aspect invoked on the avoidance (author, 2026-12-01, playtest): one a roll, so the result is final — its damage lands
+    // at once, no «Отримати…» button (15+ closed the row by itself above)
+    if (kind === "click" && ["aspect", "modasp", "sitasp", "nearasp"].includes(key) && aspectSettles(ol, nl) && this.#sent?.time === nl.time) {
       const to = this.#sent;
       if (this.#sendP) await this.#sendP.catch(() => {});
       await answerPending(to.msg, to.row, { op: "apply" });

@@ -13,7 +13,7 @@ import { activeGmHere } from "../helpers/main-window.mjs";
 import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { sharedGet } from "../helpers/scene-shared.mjs";
-import { pendRows, answerRow, statesLand, rowText, rowDeal, openRows, rowClosed, dodgeAttr, ATTR_SHORT } from "../rules/dodge.mjs";
+import { pendRows, answerRow, statesLand, rowText, rowDeal, openRows, rolledRows, rowClosed, dodgeAttr, ATTR_SHORT } from "../rules/dodge.mjs";
 
 const SOCKET = () => `system.${game.system.id}`;
 const sys = () => game.system.id;
@@ -130,17 +130,28 @@ export function openCards() {
   return [...game.messages].filter((m) => openRows(pendOf(m)).length).reverse();
 }
 
-/** «Кінець сцени» (and «Новий день», «Кінець сесії»): the rows still open are taken back, nothing dealt (Fable) */
+/** The rows rolled but not applied get their rolled result (author, 2026-12-01): on ▶ and at the scene's end */
+export async function settleRolled() {
+  if (!game.user.isGM) return 0;
+  let n = 0;
+  for (const m of openCards()) for (const [id] of rolledRows(pendOf(m))) { await resolvePend(m.id, id, { op: "apply" }); n++; }
+  return n;
+}
+
+/** «Кінець сцени» (and «Новий день», «Кінець сесії»): a rolled row lands at its result (author, 2026-12-01), the rows never
+ *  rolled are taken back, nothing dealt (Fable) */
 export async function cancelOpenPending() {
   if (!game.user.isGM) return 0;
+  await settleRolled();
   let n = 0;
   for (const m of openCards()) { n += openRows(pendOf(m)).length; await resolveAll(m.id, "cancel"); }
   return n;
 }
 
-/** ▶ «Коло дій»: the GM is reminded of the attacks still waiting (nothing applied by itself) */
-export function remindPending() {
+/** ▶ «Коло дій»: a rolled row lands at its result (author, 2026-12-01); the GM is reminded of the rows never rolled */
+export async function remindPending() {
   if (!game.user.isGM) return;
+  await settleRolled();
   const names = openCards().flatMap((m) => openRows(pendOf(m)).map(([, r]) => r.name));
   if (names.length) notify.warn(`Атаки чекають на уникнення (${names.length}): ${[...new Set(names)].join(", ")}. «Без уникнення» на картці атаки застосує повну шкоду.`);
 }
@@ -172,29 +183,35 @@ export function renderPending(message, html) {
   if (!content) return;
   const a = ATTR_SHORT[pend.attr] ?? "ВП";
   const gm = game.user.isGM;
+  // the viewer's own open row (a player's; the GM owns every one) stands out, the others are dimmed (author, 2026-12-01,
+  // mockup А; Fable R5)
+  const own = (r) => !gm && !rowClosed(r) && !!(r.actor ? fromUuidSync(r.actor) : null)?.isOwner;
+  const anyOwn = Object.values(pend.rows).some(own);
   const rows = Object.entries(pend.rows).map(([id, r]) => {
     const actor = r.actor ? fromUuidSync(r.actor) : null;
     const mine = !!actor?.isOwner;
     const open = !rowClosed(r);
     const btns = [];
     if (open && mine && r.status === "wait") {
-      btns.push(`<button type="button" class="pust-pend-b dodge" data-pend="dodge" data-row="${id}" title="Відкрити «Зробити перевірку» на уникненні ${a}"><i class="fa-solid fa-person-running"></i>Уникнути ${a}</button>`);
+      btns.push(`<button type="button" class="pust-pend-b dodge${own(r) ? " big pust-waits" : ""}" data-pend="dodge" data-row="${id}" title="Кинути уникнення ${a} одразу: результат — у «Зробити перевірку»"><i class="fa-solid fa-person-running"></i>Уникнути ${a}</button>`);
       // «Повністю» (author, 2026-11-20: was «Прийняти»; red): the full damage without rolling
       btns.push(`<button type="button" class="pust-pend-b full" data-pend="take" data-row="${id}" title="Отримати повну шкоду без кидка уникнення">Повністю</button>`);
     }
     if (open && mine && r.status === "rolled") {
-      btns.push(`<button type="button" class="pust-pend-b dodge" data-pend="apply" data-row="${id}">${esc(rowDeal(pend, r).label)}</button>`);
+      btns.push(`<button type="button" class="pust-pend-b dodge${own(r) ? " big pust-waits" : ""}" data-pend="apply" data-row="${id}">${esc(rowDeal(pend, r).label)}</button>`);
     }
     if (open && gm) btns.push(`<label class="pust-pend-gm" title="Уникати не можна (відповідь на невдачу чи частковий успіх атаки гравця): повна шкода одразу"><input type="checkbox" data-pend="gm" data-row="${id}"> Без уникнення</label>`);
-    return `<div class="pust-pend-row st-${r.status}"><span class="pust-pend-name">${esc(r.name)}</span><span class="pust-pend-st">${esc(rowText(r, pend.attr))}</span>`
+    return `<div class="pust-pend-row st-${r.status}${anyOwn ? (own(r) ? " own" : " dim") : ""}"><span class="pust-pend-name">${esc(r.name)}</span><span class="pust-pend-st">${esc(rowText(r, pend.attr))}</span>`
       + (btns.length ? `<span class="pust-pend-btns">${btns.join("")}</span>` : "")
       + (r.note ? `<span class="pust-pend-note">${esc(r.note)}</span>` : "") + `</div>`;
   });
   const anyOpen = openRows(pend).length > 0;
   const foot = gm && anyOpen ? `<div class="pust-pend-foot"><button type="button" class="pust-pend-b" data-pend="all">Усім без уникнення</button><button type="button" class="pust-pend-b ghost" data-pend="cancel" title="Нікому не завдавати цієї шкоди">Скасувати</button></div>` : "";
   const box = document.createElement("div");
-  box.className = "pust-pend";
-  box.innerHTML = `<div class="pust-pend-hd"><i class="fa-solid fa-shield-halved"></i>Уникнення шкоди: ${a}${pend.half ? " · ½ шкоди з ефекту" : ""}</div>${rows.join("")}${foot}`;
+  box.className = `pust-pend${anyOwn ? " own" : ""}`;
+  // a player with a row of their own: the hazard strip «Увага · Атака по тобі» (mockup А)
+  const hd = anyOwn ? `<span class="pust-pend-lbl">Увага</span>Атака по тобі · уникнення ${a}` : `<i class="fa-solid fa-shield-halved"></i>Уникнення шкоди: ${a}`;
+  box.innerHTML = `<div class="pust-pend-hd">${hd}${pend.half ? " · ½ шкоди з ефекту" : ""}</div>${rows.join("")}${foot}`;
   (content.querySelector(".pust-chat") ?? content).appendChild(box);
   box.addEventListener("click", (ev) => onClick(ev, message, pend));
   box.addEventListener("change", (ev) => {
@@ -215,7 +232,8 @@ async function onClick(ev, message, pend) {
     const actor = row.actor ? await fromUuid(row.actor) : null;
     if (!actor) return;
     const { openCheckPanel } = await import("./check-panel.mjs");
-    openCheckPanel(actor, { type: "dodge", attr: pend.attr }, { btn: b }).bindPend({ msg: message.id, row: id });
+    // rolled at once, the result shown (author, 2026-12-01, playtest): a player's own character in the docked panel on the left
+    openCheckPanel(actor, { type: "dodge", attr: pend.attr }, { btn: b, pend: { msg: message.id, row: id }, roll: true });
     return;
   }
   b.disabled = true;

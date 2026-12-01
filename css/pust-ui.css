@@ -490,6 +490,10 @@
 .pust-chat.pust-dmgapply .pust-da-hpn { flex: none; color: #5a5244; font-family: "PT Mono", monospace; font-size: 12px; }
 .pust-chat.pust-dmgapply .pust-da-hpn b { color: #2a261c; }
 .pust-chat.pust-dmgapply .pust-da-note { color: #2f6b35; font-size: 12px; font-weight: 700; }
+/* a note standing in the list by itself («Стани: коло N»: «… приголомшений», «аспект … зник») is a row of its own: the rows'
+   padding and divider, never against the frame (author, 2026-12-01, mockup А) */
+.pust-chat.pust-dmgapply .pust-da-list > .pust-da-note { padding: 6px 9px; border-top: 1px solid #d9cfb2; }
+.pust-chat.pust-dmgapply .pust-da-list > .pust-da-note:first-child { border-top: 0; }
 .pust-chat.pust-dmgapply .pust-da-steps { color: #5a5244; font-family: "PT Mono", monospace; font-size: 12px; line-height: 1.35; }
 .pust-chat.pust-dmgapply .pust-da-text { padding: 6px 9px 7px; color: #2a261c; font-size: 13px; line-height: 1.35; }
 
@@ -947,9 +951,33 @@ body.pust-no-combat #token-hud [data-action="combat"] { display: none !important
 .chat-message .pust-pend button.pust-pend-b.ghost { background: transparent; }
 .chat-message .pust-pend button.pust-pend-b.full { background: linear-gradient(180deg, #a3261a, #7d1c13); color: #fbeee4; border-color: #5a120b; }
 .chat-message .pust-pend button.pust-pend-b:disabled { opacity: .5; cursor: default; }
-.pust-pend .pust-pend-gm { display: inline-flex; align-items: center; gap: 4px; color: #2a261c; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pust-pend .pust-pend-gm { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: #2a261c; font-size: 12px; font-weight: 700; cursor: pointer; } /* V6: the tick's label is its 24 px target (2026-12-02; was 21) */
 .pust-pend .pust-pend-gm input { margin: 0; }
 .pust-pend .pust-pend-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px 8px; border-top: 1px dashed #8e887f; background: #e6dcc0; }
+/* the player's own open row (author, 2026-12-01, mockup А; Fable R5): the hazard strip «Увага · Атака по тобі», the row
+   lit, the others dimmed, «Уникнути» full-width rust like «Кинути перевірку», glowing (.pust-waits) */
+.chat-message .pust-pend.own { border-color: #5e2a10; }
+.pust-pend.own .pust-pend-hd { padding: 6px 9px; font-size: 13px; color: #1e1b17; text-shadow: 0 1px 0 rgba(255,255,255,.35);
+  background: repeating-linear-gradient(-45deg, #ffcf5a 0 10px, #e2ad3b 10px 20px); }
+.pust-pend .pust-pend-lbl { flex: none; padding: 1px 6px; border-radius: 3px; background: #1e1b17; color: #ffcf5a; text-shadow: none; }
+.pust-pend .pust-pend-row.own { background: #f6ecd0; }
+.pust-pend .pust-pend-row.dim { opacity: .6; }
+.chat-message .pust-pend button.pust-pend-b.big { flex: 1 1 auto; justify-content: center; height: 34px; font-size: 14px; text-transform: uppercase; letter-spacing: .05em;
+  background: linear-gradient(180deg, #c06a35, #9a4a20); color: #f4d11a; border-color: #5e2a10; box-shadow: 0 3px 0 #5e2a10; }
+.pust-pend .pust-pend-row.own button.pust-pend-b.full { height: 34px; }
+.pust-pend .pust-pend-row.own .pust-pend-btns { margin-bottom: 3px; }
+
+/* «waiting for you» (author, 2026-12-01; Fable R3): one glow for every control a player must press in answer to an event
+   (the attack card's «Уникнути», «Отримати…»), amber #f4d11a as the sheet's «Скасувати» and the dock's flash. A filter, not a
+   box-shadow: the panel's rust buttons hold their shadow with !important, which an animation can't override. Still for
+   those who turn motion off. */
+@keyframes pust-waits-glow { 0%, 100% { filter: drop-shadow(0 0 1px rgba(244,209,26,.5)) drop-shadow(0 0 3px rgba(244,209,26,.25)); }
+  50% { filter: drop-shadow(0 0 2px rgba(244,209,26,.95)) drop-shadow(0 0 9px rgba(244,209,26,.75)); } }
+.pust-waits { animation: pust-waits-glow 2.2s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) {
+  .pust-waits { animation: none; filter: drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
+}
+
 /* the same attack over «Зробити перевірку» on an avoidance (check-panel.mjs #pendBar) */
 .pust-pendbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0 0 8px; padding: 7px 10px; border-radius: 4px;
   background: #3f4b56; color: #f1f5f8; font: 600 13px/1.3 "Roboto Condensed", "PT Sans Narrow", sans-serif; }

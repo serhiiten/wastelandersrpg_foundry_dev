@@ -63,5 +63,24 @@ eq(D.rowTotal(pend, pend.rows.r0), 13, "a row's total over its hits");
 }
 ok(D.rowText({ status: "wait" }).includes("чекає"), "waiting row's text");
 
+// an aspect on the avoidance settles it (author, 2026-12-01): the damage lands at once unless 15+
+const r0 = { type: "dodge", time: 5, verdict: 0 };
+ok(D.aspectSettles(r0, { ...r0, verdict: 1, aspect: { v: 7 } }), "aspect lifts 9− to 10–14: settles, half lands");
+ok(D.aspectSettles(r0, { ...r0, aspect: { v: 2 } }), "aspect that changed nothing: settles, full lands");
+ok(!D.aspectSettles(r0, { ...r0, verdict: 2, aspect: { v: 9 } }), "aspect lifts to 15+: the row closes by itself, no apply");
+ok(!D.aspectSettles({ ...r0, aspect: { v: 1 } }, { ...r0, aspect: { v: 1 } }), "no new aspect: nothing");
+ok(!D.aspectSettles(r0, { ...r0, time: 6, aspect: { v: 3 } }), "another roll: nothing");
+ok(!D.aspectSettles({ ...r0, type: "gen" }, { ...r0, type: "gen", aspect: { v: 3 } }), "not an avoidance: nothing");
+// the card's «Уникнути» rolls at once, but not twice for the same row
+ok(D.dodgeRollsNow(null, "m", "r0"), "nothing sent: roll");
+ok(!D.dodgeRollsNow({ msg: "m", row: "r0" }, "m", "r0"), "this row's roll already sent: no new roll");
+ok(D.dodgeRollsNow({ msg: "m", row: "r0" }, "m2", "r0"), "another card: roll");
+
+// ▶ and «Кінець сцени» (author, 2026-12-01): a rolled row lands at its result, a row never rolled is taken back
+const mixed = { rows: { r0: { status: "wait" }, r1: { status: "rolled", verdict: 1 }, r2: { status: "rolled", verdict: 0 }, r3: { status: "half" } } };
+eq(D.rolledRows(mixed).map(([id]) => id), ["r1", "r2"], "only the rolled open rows are settled");
+eq(D.answerRow(mixed.rows.r1, { op: "apply" }).deal, "half", "a rolled 10–14 settles at half");
+eq(D.answerRow(mixed.rows.r2, { op: "apply" }).deal, "full", "a rolled 9− settles in full");
+
 console.log(`dodge: ${checks - failures}/${checks} passed`);
 if (failures) process.exit(1);

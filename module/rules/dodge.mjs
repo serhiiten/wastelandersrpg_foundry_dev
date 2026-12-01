@@ -30,6 +30,10 @@ export const rowClosed = (row) => !!row && !["wait", "rolled"].includes(row.stat
 /** The rows still open */
 export const openRows = (pend) => Object.entries(pend?.rows ?? {}).filter(([, r]) => !rowClosed(r));
 
+/** The open rows whose avoidance is rolled (9− or 10–14) but not applied: ▶ and «Кінець сцени» apply them at the rolled
+ *  result (author, 2026-12-01); the rows never rolled are still taken back with nothing dealt */
+export const rolledRows = (pend) => openRows(pend).filter(([, r]) => r.status === "rolled");
+
 /**
  * The rows of a new record: one per actor (a token and its linked actor twice among the targets → once), in order.
  * @param {{uuid:string, actor:string, name:string, hits?:number[]}[]} targets
@@ -123,3 +127,22 @@ export function rowTotal(pend, row) {
   const hits = pend?.hits ?? [];
   return (row?.hits ?? [0]).reduce((s, i) => s + Math.max(0, Math.round(Number(hits[i]?.data?.total) || 0)), 0);
 }
+
+/**
+ * An aspect invoked on an avoidance roll that answers an enemy's attack makes the result final (the engine allows one aspect
+ * a roll): its damage lands at once, no button (author, 2026-12-01, playtest). True when `next` is that roll with an aspect
+ * newly invoked (`prev` the same roll before it) and the result still deals something (9− or 10–14; 15+ closes by itself).
+ * @param {object|null} prev the roll before the action @param {object|null} next after it
+ */
+export function aspectSettles(prev, next) {
+  if (next?.type !== "dodge" || !next.aspect || prev?.aspect) return false;
+  if (prev?.time !== next.time) return false; // a new roll, not an aspect on this one
+  return dodgeOutcome(Number(next.verdict) || 0) !== "none";
+}
+
+/**
+ * The card's «Уникнути» rolls at once (author, 2026-12-01, playtest): not while this row's roll is already made and sent (the
+ * GM hasn't answered yet, or the answer was lost: the panel offers «Надіслати результат ще раз» instead).
+ * @param {{msg:string,row:string}|null} sent the row the panel's last avoidance went to @param {string} msg @param {string} row
+ */
+export const dodgeRollsNow = (sent, msg, row) => !(sent && sent.msg === msg && sent.row === row);

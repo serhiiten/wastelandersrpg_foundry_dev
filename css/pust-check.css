@@ -488,6 +488,8 @@
 .wastelanders .pust-roller.pust-folded > .pust-fold > b { flex: 0 0 auto; margin-left: auto; line-height: 18px !important; padding: 2px 9px; white-space: nowrap; }
 /* scrolled into view after a roll: clear of the sticky fold line on top and the roll strip at the bottom (item 4) */
 .pust-roller .rres { scroll-margin-top: 44px; }
+/* the avoidance's strip with «Отримати…» clear of the same sticky line when it comes into view (author, 2026-12-01) */
+.pust-roller > .pust-pendbar { scroll-margin-top: 44px; }
 .pust-roller .rres button[data-r="dmg"] { scroll-margin-bottom: 72px; }
 /* folded, the fold line already says what is rolled: the strip keeps only its button (and the targets' hint) */
 .pust-roller.pust-folded .pust-intent > b { display: none; }
