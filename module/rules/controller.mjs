@@ -14,7 +14,7 @@ import { speciesToX } from "./designer.mjs";
 import { usePowerCell } from "./power-cell.mjs";
 import { CONS_PRICE, consPlan, healPlan, supPlan } from "./char-services.mjs";
 import { chemReset, freePerk, usePerk } from "./perk-uses.mjs";
-import { sceneEndHealth } from "./battle-health.mjs";
+import { dropSituational, sceneEndHealth } from "./battle-health.mjs";
 import { isCoverText } from "./cover.mjs";
 import { GRANTS, GRANT_FEATS, SKILL_IMPS, grantTarget, lastingCaps, startPicks, stepSkill } from "./skill-sources.mjs";
 import {
@@ -687,6 +687,7 @@ export function createController(st, L, { toast = () => {}, rng, cat } = {}) {
       // of «Отримання наслідків» and the doomed, as the group's end does
       case "chem-scene": case "chem-day": case "chem-session": {
         L.chemAct(a, { dataset: data });
+        dropSituational(st, L); // every situational aspect goes (author, 2026-12-01)
         sceneEndHealth(st, L, compute(st));
         return true;
       }

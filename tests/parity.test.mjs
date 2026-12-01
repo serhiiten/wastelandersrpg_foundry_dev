@@ -346,9 +346,16 @@ const withState = (prep, name, html, foundry) => ({
 });
 // 6.4: free invokes made by actions go, the standard aspects and covers go, the typed ones stay; 19+ wakes at 0 HP; the doomed
 const SIT = [{ t: "Засідка", inv: 2 }, { t: "Збитий з ніг", inv: 0 }, { t: "Прикритий: Вася", inv: 1 }, { t: "Купи брухту", inv: 0 }, { t: "На прицілі", inv: 1 }, { t: "Притиснутий вогнем", inv: 0 }];
+// Foundry takes off every situational aspect at the scene's end, the typed ones too (author, 2026-12-01: rules/battle-health.mjs
+// dropSituational); the HTML sheet keeps the typed ones till it is ported (docs/decisions/html-backport.md). So the aspects and
+// the lines that name them are not compared here; the rest of the end is (19+, the doomed, the engine's message)
+const sitApart = (o) => {
+  delete o.sit;
+  if (o.chem?.last) o.chem.last = o.chem.last.replace(/\s*(Безкоштовні Посилення знято|Аспекти зникли): [^.]*\./g, "").trim();
+};
 const endSteps = () => ["chem-scene", "chem-day", "chem-session"].flatMap((a) => [
-  withState({ sit: SIT, ko: { wake: true }, hpCur: "0" }, `${a} (аспекти, 19+)`, (S) => S.act(a), (C, L, st) => { C.act(a); groupClear(st, L); }),
-  withState({ sit: SIT.slice(0, 2), ko: { doomed: true } }, `${a} (приречений)`, (S) => S.act(a), (C, L, st) => { C.act(a); groupClear(st, L); }),
+  { ...withState({ sit: SIT, ko: { wake: true }, hpCur: "0" }, `${a} (аспекти, 19+)`, (S) => S.act(a), (C, L, st) => { C.act(a); groupClear(st, L); }), fix: sitApart },
+  { ...withState({ sit: SIT.slice(0, 2), ko: { doomed: true } }, `${a} (приречений)`, (S) => S.act(a), (C, L, st) => { C.act(a); groupClear(st, L); }), fix: sitApart },
 ]);
 // 6.2: the max HP lost to a failed treatment lives on its consequence (consRed) and goes with it
 const consRedSteps = () => [
