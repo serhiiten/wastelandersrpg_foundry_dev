@@ -3,7 +3,7 @@
 // reused on the next drop, and one unlinked token at the drop point. Foundry's globals are small fakes here.
 // Run: node tests/terminal-battle.test.mjs
 import {
-  battleEnemyFromPack, dropCompendiumEnemy, isCompendiumEnemyDrop, packFaction,
+  battleEnemyFromPack, dropCompendiumEnemy, generatorRecord, isCompendiumEnemyDrop, packFaction,
 } from "../module/applications/terminal-battle.mjs";
 
 let failures = 0;
@@ -92,6 +92,17 @@ ok(folders.filter((f) => f.name === "Битви").length === 1, "one «Битв�
   foundry.utils.parseUuid = origParse; console.error = origErr;
   ok(!threw, "a failed drop does not throw out of the hook");
   ok(shown.length === 1 && /Не вдалося поставити супротивника/.test(shown[0]), "a failed drop shows the GM an error");
+}
+
+/* ---------------- the generator's record by a card's name (playtest 2026-12-01) ---------------- */
+{
+  // the generator writes a non-breaking hyphen (U+2011), the compendium a plain one: the card still finds its kind
+  const sm = { name: "Супермутант‑рейдер" }, raider = { name: "Бандит/мафіозі/рейдер/дикун" };
+  const T = { battle: { BT: { ORDER: ["r"], DB: { supermutants: { r: [sm] }, raiders: { r: [raider] } } } } };
+  ok(generatorRecord(T, "Супермутант-рейдер") === sm, "«Супермутант-рейдер» (plain hyphen) finds the generator's record");
+  ok(generatorRecord(T, "Супермутант‑рейдер") === sm, "the generator's own name still finds it");
+  ok(generatorRecord(T, "Бандити, мафіозі, рейдери та дикуни") === raider, "the compendium's name finds it through the aliases");
+  ok(generatorRecord(T, "Койот") === null, "an unknown kind: none");
 }
 
 if (failures) { console.log(`terminal-battle: ${failures} failure(s)`); process.exit(1); }
