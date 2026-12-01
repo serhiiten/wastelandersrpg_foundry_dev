@@ -100,7 +100,7 @@ export function sceneEndHealth(st, L, d) {
  * «Кінець сцени» (also inside «Новий день» / «Кінець сесії») takes off every situational aspect of the character: the standard
  * ones, the covers and the ones typed by hand (author, 2026-12-01, playtest; the permanent aspects and the consequences stay).
  * Run before `sceneEndHealth`, so its free invokes aren't named twice. The engine's message `L.chem().last` gets the line.
- * Foundry only for now: the HTML sheet keeps the typed ones (docs/decisions/html-backport.md). @returns {string[]} the names gone
+ * The HTML sheet keeps a copy (tests/battle-health-html.test.mjs). @returns {string[]} the names gone
  */
 export function dropSituational(st, L) {
   const gone = (Array.isArray(st.sit) ? st.sit : []).map((a) => String(a?.t ?? "").trim()).filter(Boolean);
