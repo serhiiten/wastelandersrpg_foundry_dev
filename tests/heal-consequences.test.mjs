@@ -188,5 +188,26 @@ const make = (cons, consT) => {
   ok(!st.consAt.m, "writeConsq: the old clock gone");
 }
 
+// the end's message names the countdown (author, 2026-12-01, mockup В): the scene's end only the scene-counted, the session's
+// only the session-counted; the group's card shows it (ownPart keeps it)
+{
+  const { ownPart } = await import("../module/rules/group-end.mjs");
+  const T = make({ l: "синець", m: "вивих", h: "опік" }, { l: true, m: true, h: true });
+  T.scene();
+  let last = T.L.chem().last;
+  ok(last.includes("Легкий пролікований наслідок «синець» зникне наприкінці цієї сцени."), `scene end: the light one's countdown «${last}»`);
+  ok(!/Середній|Тяжкий/.test(last), `scene end: no session-counted ones «${last}»`);
+  ok(ownPart(last).includes("зникне наприкінці цієї сцени"), "the group's card keeps it");
+  T.session();
+  last = T.L.chem().last;
+  ok(last.includes("Середній пролікований наслідок «вивих» зникне наприкінці цієї сесії.") && last.includes("Тяжкий пролікований наслідок «опік» зникне наприкінці наступної сесії."), `session end: the countdown «${last}»`);
+  ok(/Легкий пролікований наслідок «синець» минув/.test(last) && !/«синець» зникне/.test(last), `session end: the light one gone, not counted «${last}»`);
+  T.day();
+  ok(!/зникне наприкінці/.test(T.L.chem().last), `new day: no countdown lines «${T.L.chem().last}»`);
+  const U = make({ m: "вивих" }, { m: true });
+  U.L.chemAct("chem-scene", { dataset: {} });
+  ok(!/зникне/.test(U.L.chem().last), "scene end: a session-counted one alone says nothing");
+}
+
 console.log(failures ? `FAIL (${failures})` : `OK (${checks} checks)`);
 if (failures) process.exitCode = 1;

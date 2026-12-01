@@ -252,6 +252,8 @@ export function buildView(st, d, L, ui = {}) {
   const fd = st.fdCur === "" || st.fdCur == null ? d.fd : parseInt(st.fdCur, 10) || 0;
   const cons = CONS.filter(([k]) => k !== "m2" || d.medSlots > 1).map(([k, label]) => ({
     k, label, v: st.cons?.[k] || "", treated: !!st.consT?.[k],
+    // the countdown of a treated consequence (author, 2026-12-01, mockup В): the same treatedDue that takes it off
+    due: (() => { const t = L.treatedDueText?.(L.treatedDue?.(k)); return t ? `${t[0].toUpperCase()}${t.slice(1)}.` : ""; })(),
     // the max HP a failed «Лікування наслідків» took while this consequence lasts (A7, author 2026-11-21)
     red: String(st.cons?.[k] || "").trim() ? parseInt(st.consRed?.[k], 10) || 0 : 0,
     // «Вилікувати за N(к)» (author, 2026-11-15): at a qualified medic, light 2 / moderate 5 / heavy 8 caps

@@ -483,7 +483,8 @@
             <input type="text" data-k="cons.{{k}}" value="{{v}}">
             {{#if red}}<span class="pust-cons-red" title="Мінус до максимуму ОЗ від невдалого лікування: зникне разом із наслідком">−{{red}} макс. ОЗ</span>{{/if}}
             {{#if v}}{{#unless treated}}<button type="button" class="pust-buy-btn pust-buy-paper" data-action="act" data-act="buy-cons" data-k="{{k}}" title="{{buy.title}}" {{#if buy.off}}disabled{{/if}}><i class="fa-solid fa-kit-medical"></i> Вилікувати за {{buy.price}}(к)</button>{{/unless}}{{/if}}
-            <label class="pust-tog" title="Лікування почалося"><input type="checkbox" data-k="consT.{{k}}" {{#if treated}}checked{{/if}} {{#unless v}}disabled{{/unless}}> проліковано</label>
+            <label class="pust-tog" title="Пролікований наслідок зникає сам: легкий — наприкінці наступної сцени (або наступного дня), середній — наприкінці наступної сесії, тяжкий — наприкінці другої сесії після лікування"><input type="checkbox" data-k="consT.{{k}}" {{#if treated}}checked{{/if}} {{#unless v}}disabled{{/unless}}> проліковано</label>
+            {{#if due}}<span class="pust-cons-due"><i class="fa-solid fa-hourglass-half" aria-hidden="true"></i>{{due}}</span>{{/if}}
           </div>
           {{/each}}
           <div class="pust-row pust-hpred">
