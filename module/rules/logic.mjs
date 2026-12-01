@@ -1499,7 +1499,7 @@ const QUICK_ASPECTS = [['noKnock','Збитий з ніг','Персонажа �
 function statusChips(d){
   const out=[]; let src=null; const add=(c,t,tip)=>{ const x=tip?[c,t,tip]:[c,t]; if(src) x.src=src; out.push(x); }; const c=chem();
   if(curHp(d)<=0) add('bad','0 ОЗ — вибув зі сцени');
-  ['l','m','m2','h'].forEach(k=>{ if((k!=='m2'||d.medSlots>1) && String(st.cons[k]||'').trim()) add('bad',({l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'})[k]+' наслідок: '+String(st.cons[k]).trim()+((st.consT||{})[k]?' (проліковано)':'')); });
+  ['l','m','m2','h'].forEach(k=>{ if((k!=='m2'||d.medSlots>1) && String(st.cons[k]||'').trim()) add('bad',({l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'})[k]+' наслідок: '+String(st.cons[k]).trim()+((st.consT||{})[k]?' (проліковано, '+treatedDueText(treatedDue(k))+')':'')); /* відлік (автор, 2026-12-01, макет В) */ });
   if(d.hpRed) add('bad','Макс. ОЗ −'+d.hpRed+' (невдале лікування)');
   c.addictions.forEach(a=>add('bad','Залежність: '+a.drug+(a.incurable?' (невиліковна)':'')));
   const un=unsatAddictions(); const ap=addictionPenalty(un.length); if(ap.t) add('bad','Без дози: '+ap.t);
