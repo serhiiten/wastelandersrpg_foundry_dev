@@ -884,12 +884,22 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       // css/pust-check.css scroll-margin)
       el.querySelector('.pust-roller .rres button[data-r="dmg"]')?.scrollIntoView({ block: "nearest" });
     }
+    // the avoidance's «Отримати…» / «Надіслати результат ще раз» over the result (author, 2026-12-01): when it appears it
+    // comes into view — on a 768 px screen the scroll to the result had left it above the fold (live check, 1366×768)
+    const key = this.#goKey();
+    if (key && key !== this.#goSeen) el.querySelector(".pust-pendbar")?.scrollIntoView({ block: "nearest" });
+  }
+  /** the strip's button shown now (its row and kind), or null; remembered once a render has finished scrolling */
+  #goSeen = null;
+  #goKey() {
+    const go = this.element?.querySelector(".pust-pendbar :is([data-pend-apply], [data-pend-send])");
+    return go ? `${this.#pend?.msg}|${this.#pend?.row}|${go.matches("[data-pend-apply]") ? "a" : "s"}` : null;
   }
 
   _onRender(context, options) {
     super._onRender(context, options);
     this.#restoreScroll();
-    requestAnimationFrame(() => { this.#restoreScroll(); this.#toResult = false; this.#scrolls = null; });
+    requestAnimationFrame(() => { this.#restoreScroll(); this.#toResult = false; this.#scrolls = null; this.#goSeen = this.#goKey(); });
     const root = this.element.querySelector(".pust-roller");
     // «?» (author, 2026-11-17): the tour «Зробити перевірку» in «Довідка Foundry», at the result once there is one
     if (!this.actor.pustTourDemo) addHelpButton(this, () => ["pl-check", this.element.querySelector(".rres") ? "result" : "attr"]);
