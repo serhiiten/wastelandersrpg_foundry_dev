@@ -96,6 +96,23 @@ export function sceneEndHealth(st, L, d) {
   return lines;
 }
 
+/**
+ * «Кінець сцени» (also inside «Новий день» / «Кінець сесії») takes off every situational aspect of the character: the standard
+ * ones, the covers and the ones typed by hand (author, 2026-12-01, playtest; the permanent aspects and the consequences stay).
+ * Run before `sceneEndHealth`, so its free invokes aren't named twice. The engine's message `L.chem().last` gets the line.
+ * The HTML sheet keeps a copy (tests/battle-health-html.test.mjs). @returns {string[]} the names gone
+ */
+export function dropSituational(st, L) {
+  const gone = (Array.isArray(st.sit) ? st.sit : []).map((a) => String(a?.t ?? "").trim()).filter(Boolean);
+  if (!Array.isArray(st.sit) || !st.sit.length) return gone;
+  st.sit = [];
+  if (gone.length && L) { const c = L.chem(); c.last = `${String(c.last || "").trim()} ${situationalLine(gone)}`.trim(); }
+  return gone;
+}
+
+/** The card's line for the aspects gone: «Аспекти зникли: «…», «…».» */
+export const situationalLine = (names) => `Аспекти зникли: ${names.map((t) => `«${t}»`).join(", ")}.`;
+
 /** «Записати наслідок»: the plan put on the state. @returns {{ok:boolean, msg:string}} */
 export function writeConsq(st, plan, name) {
   const t = String(name ?? "").trim();
@@ -105,6 +122,7 @@ export function writeConsq(st, plan, name) {
   if (String(st.cons?.[plan.k] ?? "").trim()) return { ok: false, msg: "Цей слот уже зайнято." };
   st.cons = { ...(st.cons || {}), [plan.k]: t };
   st.consT = { ...(st.consT || {}), [plan.k]: false };
+  if (st.consAt?.[plan.k]) { st.consAt = { ...st.consAt }; delete st.consAt[plan.k]; } // a new consequence: no clock of the old one
   return { ok: true, msg: `${SLOT_NAME[plan.k][0].toUpperCase()}${SLOT_NAME[plan.k].slice(1)} наслідок «${t}» записано.` };
 }
 

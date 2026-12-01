@@ -16,7 +16,7 @@ import { clearDefibs } from "./caravan-defib.mjs";
 import { rollCaravanSuperDice } from "./caravan-superdice.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { clearAllStates, hiddenRow, whisperGM } from "./states.mjs";
-import { sceneEndHealth } from "../rules/battle-health.mjs";
+import { dropSituational, sceneEndHealth } from "../rules/battle-health.mjs";
 import { compute } from "../rules/core.mjs";
 import { endSceneInvokes } from "./battle-health.mjs";
 
@@ -128,6 +128,7 @@ export async function endForAll(kind, { moves = false, fate = null, xp = null, a
       const { msg, back } = await runAction(a, (st, L) => {
         const was = usedNames(st);
         L[def.fn]();
+        dropSituational(st, L); // every situational aspect goes, the typed ones too (author, 2026-12-01)
         // the free invokes, 19+ of «Отримання наслідків», the doomed (author, 2026-11-21; rules/battle-health.mjs)
         sceneEndHealth(st, L, compute(st));
         if (give?.n > 0) st.xp = (Number(st.xp) || 0) + give.n; // A10
@@ -168,7 +169,7 @@ export async function endForAll(kind, { moves = false, fate = null, xp = null, a
   await (await import("./pending-attack.mjs")).cancelOpenPending();
   const hidRows = [];
   for (const g of await clearAllStates()) {
-    const item = `Аспекти зникли: ${g.gone.map((t) => `«${t}»`).join(", ")}.`;
+    const item = `Аспекти зникли: ${g.gone.map((t) => `«${t}»`).join(", ")}.`; // the same line as rules/battle-health.mjs situationalLine
     const r = rows.find((x) => x.uuid === g.actor.uuid);
     if (r) r.items.push(item);
     else (hiddenRow(g) ? hidRows : rows).push({ uuid: g.actor.uuid, name: g.name, img: g.img, items: [item], hp: 0 });
