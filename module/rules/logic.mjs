@@ -329,6 +329,12 @@ function treatedDueText(d){
   if(d.unit==='scene') return d.left>0 ? 'зникне наприкінці наступної сцени (або наступного дня)' : 'зникне наприкінці цієї сцени';
   return d.left>=2 ? 'зникне наприкінці другої сесії після цієї' : d.left===1 ? 'зникне наприкінці наступної сесії' : 'зникне наприкінці цієї сесії';
 }
+/* Рядки відліку для повідомлення кінця (і картки кінця в чаті): лише ті, що рахуються цією одиницею (автор, 2026-12-01, макет В) */
+function treatedDueLines(unit){
+  const N={l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'}; const out=[];
+  ['l','m','m2','h'].forEach(k=>{ const d=treatedDue(k); if(d && d.unit===unit) out.push(N[k]+' пролікований наслідок «'+String(st.cons[k]).trim()+'» '+treatedDueText(d)+'.'); });
+  return out;
+}
 function healTreated(when){
   const c=chem(); const T=st.consT||(st.consT={}); const A=st.consAt||(st.consAt={}); const out=[];
   const N={l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'};
@@ -355,6 +361,7 @@ function endScene(quiet){
   if(un.length) msgs.push('Без дози в цій сцені: '+un.map(a=>a.drug).join(', ')+'. Якщо персонаж не вживав довше ніж одну сцену (або день), він отримує середній наслідок «ломка».');
   msgs.push(...healTreated('scene'));
   c.used=[]; c.sceneNo=(c.sceneNo||1)+1; c.sceneAbs=(c.sceneAbs||0)+1;
+  if(!quiet) msgs.push(...treatedDueLines('scene')); // після нового номера сцени: «зникне наприкінці цієї сцени»
   c.last='Кінець сцени. '+(msgs.join(' ')||'Сценові ефекти скинуто.');
   if(!quiet) toast('Сцену завершено.'); render();
 }
@@ -375,7 +382,7 @@ function endSession(){
   let modN=0; [...st.weapons, ...st.armor].forEach(x=>(x.mods||[]).forEach(m=>{ const want=m.crit?2:1; if(String(m.n||'').trim() && (m.inv||0)<want){ m.inv=want; modN++; } m.u=(m.inv||0)<=0; }));
   const fd=(st.fdCur===''||st.fdCur==null)?d.fd:(parseInt(st.fdCur,10)||0); let fdMsg='';
   if(fd<d.fd){ st.fdCur=String(d.fd); fdMsg=' Жетони Долі відновлено до '+d.fd+'.'; }
-  c.last='Кінець сесії '+S+'.'+(sess.length?' Штраф до кінця сесії минув: '+sess.map(e=>e.drug).join(', ')+'.':'')+(cured.length?' Минула залежність: '+cured.join(', ')+'.':'')+fdMsg+(modN?' Модифікації знову дають безкоштовне Посилення.':'')+(c.addictions.some(a=>!a.incurable)?' Залежність минає наприкінці наступної сесії, якщо протягом неї персонаж жодного разу не вживав.':'')+(healed.length?' '+healed.join(' '):'')+' '+sceneMsg;
+  c.last='Кінець сесії '+S+'.'+(sess.length?' Штраф до кінця сесії минув: '+sess.map(e=>e.drug).join(', ')+'.':'')+(cured.length?' Минула залежність: '+cured.join(', ')+'.':'')+fdMsg+(modN?' Модифікації знову дають безкоштовне Посилення.':'')+(c.addictions.some(a=>!a.incurable)?' Залежність минає наприкінці наступної сесії, якщо протягом неї персонаж жодного разу не вживав.':'')+(healed.length?' '+healed.join(' '):'')+(()=>{ const due=treatedDueLines('session'); return due.length?' '+due.join(' '):''; })()+' '+sceneMsg;
   toast('Сесію завершено.'); render();
 }
 function chemAct(a, b){
@@ -1492,7 +1499,7 @@ const QUICK_ASPECTS = [['noKnock','Збитий з ніг','Персонажа �
 function statusChips(d){
   const out=[]; let src=null; const add=(c,t,tip)=>{ const x=tip?[c,t,tip]:[c,t]; if(src) x.src=src; out.push(x); }; const c=chem();
   if(curHp(d)<=0) add('bad','0 ОЗ — вибув зі сцени');
-  ['l','m','m2','h'].forEach(k=>{ if((k!=='m2'||d.medSlots>1) && String(st.cons[k]||'').trim()) add('bad',({l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'})[k]+' наслідок: '+String(st.cons[k]).trim()+((st.consT||{})[k]?' (проліковано)':'')); });
+  ['l','m','m2','h'].forEach(k=>{ if((k!=='m2'||d.medSlots>1) && String(st.cons[k]||'').trim()) add('bad',({l:'Легкий',m:'Середній',m2:'Середній',h:'Тяжкий'})[k]+' наслідок: '+String(st.cons[k]).trim()+((st.consT||{})[k]?' (проліковано, '+treatedDueText(treatedDue(k))+')':'')); /* відлік (автор, 2026-12-01, макет В) */ });
   if(d.hpRed) add('bad','Макс. ОЗ −'+d.hpRed+' (невдале лікування)');
   c.addictions.forEach(a=>add('bad','Залежність: '+a.drug+(a.incurable?' (невиліковна)':'')));
   const un=unsatAddictions(); const ap=addictionPenalty(un.length); if(ap.t) add('bad','Без дози: '+ap.t);
@@ -1562,6 +1569,7 @@ function statusChips(d){
     TREAT_SESSIONS,
     treatedDue,
     treatedDueText,
+    treatedDueLines,
     healTreated,
     endScene,
     newDay,
