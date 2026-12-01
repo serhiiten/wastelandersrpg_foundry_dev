@@ -365,7 +365,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (row.status === "wait" && sent && this.#sending) tail = `<span class="pust-pendbar-st">Кидок надіслано Доглядачу…</span>`;
     else if (row.status === "wait" && sent) tail = `<button type="button" class="btn rust pust-pendbar-go" data-pend-send>Надіслати результат ще раз</button><span class="pust-pendbar-st">Доглядач ще не отримав твій кидок.</span>`;
     else if (row.status === "wait") tail = `<span class="pust-pendbar-st">Кидай уникнення ${ATTR_SHORT[pend.attr] ?? "ВП"}.</span>`;
-    else if (row.status === "rolled") tail = `<button type="button" class="btn rust pust-pendbar-go" data-pend-apply>${esc(rowDeal(pend, row).label)}</button>`
+    else if (row.status === "rolled") tail = `<button type="button" class="btn rust pust-pendbar-go pust-waits" data-pend-apply>${esc(rowDeal(pend, row).label)}</button>`
       + `<span class="pust-pendbar-st">Або виклич аспект: шкоду за новим результатом буде застосовано одразу.</span>`;
     else tail = `<span class="pust-pendbar-st">${esc(rowText(row, pend.attr))}</span>`;
     return `<div class="pust-pendbar${rowClosed(row) ? " done" : ""}"><i class="fa-solid fa-shield-halved"></i><span>${what}</span>${tail}</div>`;

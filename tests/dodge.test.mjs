@@ -76,5 +76,11 @@ ok(D.dodgeRollsNow(null, "m", "r0"), "nothing sent: roll");
 ok(!D.dodgeRollsNow({ msg: "m", row: "r0" }, "m", "r0"), "this row's roll already sent: no new roll");
 ok(D.dodgeRollsNow({ msg: "m", row: "r0" }, "m2", "r0"), "another card: roll");
 
+// ▶ and «Кінець сцени» (author, 2026-12-01): a rolled row lands at its result, a row never rolled is taken back
+const mixed = { rows: { r0: { status: "wait" }, r1: { status: "rolled", verdict: 1 }, r2: { status: "rolled", verdict: 0 }, r3: { status: "half" } } };
+eq(D.rolledRows(mixed).map(([id]) => id), ["r1", "r2"], "only the rolled open rows are settled");
+eq(D.answerRow(mixed.rows.r1, { op: "apply" }).deal, "half", "a rolled 10–14 settles at half");
+eq(D.answerRow(mixed.rows.r2, { op: "apply" }).deal, "full", "a rolled 9− settles in full");
+
 console.log(`dodge: ${checks - failures}/${checks} passed`);
 if (failures) process.exit(1);

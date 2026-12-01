@@ -30,6 +30,10 @@ export const rowClosed = (row) => !!row && !["wait", "rolled"].includes(row.stat
 /** The rows still open */
 export const openRows = (pend) => Object.entries(pend?.rows ?? {}).filter(([, r]) => !rowClosed(r));
 
+/** The open rows whose avoidance is rolled (9− or 10–14) but not applied: ▶ and «Кінець сцени» apply them at the rolled
+ *  result (author, 2026-12-01); the rows never rolled are still taken back with nothing dealt */
+export const rolledRows = (pend) => openRows(pend).filter(([, r]) => r.status === "rolled");
+
 /**
  * The rows of a new record: one per actor (a token and its linked actor twice among the targets → once), in order.
  * @param {{uuid:string, actor:string, name:string, hits?:number[]}[]} targets
