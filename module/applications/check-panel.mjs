@@ -302,6 +302,12 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   /** «Кинути перевірку» pressed by the attack card's «Уникнути» (author, 2026-12-01): the set-up folds, the result in view */
   async rollNow() {
     this.#setupOpen = false;
+    // the hand-set Посилення / Послаблення / модифікатор of the previous check don't ride on it (Fable, 2026-12-01); the
+    // automatic conditions (states, cover, the roar) count as on any roll
+    const { L } = evaluate(this.actor);
+    const R = this.#load(L);
+    R.boost = 0; R.pen = 0; R.mod = 0;
+    this.#save(L);
     await this.#run("click", { tagName: "BUTTON", dataset: { r: "roll" } });
   }
   /** The bound attack and the verdict sent belong to the character shown: both go when the dock shows another one */
