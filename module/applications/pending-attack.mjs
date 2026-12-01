@@ -178,7 +178,7 @@ export function renderPending(message, html) {
     const open = !rowClosed(r);
     const btns = [];
     if (open && mine && r.status === "wait") {
-      btns.push(`<button type="button" class="pust-pend-b dodge" data-pend="dodge" data-row="${id}" title="Відкрити «Зробити перевірку» на уникненні ${a}"><i class="fa-solid fa-person-running"></i>Уникнути ${a}</button>`);
+      btns.push(`<button type="button" class="pust-pend-b dodge" data-pend="dodge" data-row="${id}" title="Кинути уникнення ${a} одразу: результат — у «Зробити перевірку»"><i class="fa-solid fa-person-running"></i>Уникнути ${a}</button>`);
       // «Повністю» (author, 2026-11-20: was «Прийняти»; red): the full damage without rolling
       btns.push(`<button type="button" class="pust-pend-b full" data-pend="take" data-row="${id}" title="Отримати повну шкоду без кидка уникнення">Повністю</button>`);
     }
@@ -215,7 +215,8 @@ async function onClick(ev, message, pend) {
     const actor = row.actor ? await fromUuid(row.actor) : null;
     if (!actor) return;
     const { openCheckPanel } = await import("./check-panel.mjs");
-    openCheckPanel(actor, { type: "dodge", attr: pend.attr }, { btn: b }).bindPend({ msg: message.id, row: id });
+    // rolled at once, the result shown (author, 2026-12-01, playtest): a player's own character in the docked panel on the left
+    openCheckPanel(actor, { type: "dodge", attr: pend.attr }, { btn: b, pend: { msg: message.id, row: id }, roll: true });
     return;
   }
   b.disabled = true;
