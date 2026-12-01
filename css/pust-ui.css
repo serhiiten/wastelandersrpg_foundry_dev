@@ -951,7 +951,7 @@ body.pust-no-combat #token-hud [data-action="combat"] { display: none !important
 .chat-message .pust-pend button.pust-pend-b.ghost { background: transparent; }
 .chat-message .pust-pend button.pust-pend-b.full { background: linear-gradient(180deg, #a3261a, #7d1c13); color: #fbeee4; border-color: #5a120b; }
 .chat-message .pust-pend button.pust-pend-b:disabled { opacity: .5; cursor: default; }
-.pust-pend .pust-pend-gm { display: inline-flex; align-items: center; gap: 4px; color: #2a261c; font-size: 12px; font-weight: 700; cursor: pointer; }
+.pust-pend .pust-pend-gm { display: inline-flex; align-items: center; gap: 4px; min-height: 24px; color: #2a261c; font-size: 12px; font-weight: 700; cursor: pointer; } /* V6: the tick's label is its 24 px target (2026-12-02; was 21) */
 .pust-pend .pust-pend-gm input { margin: 0; }
 .pust-pend .pust-pend-foot { display: flex; flex-wrap: wrap; gap: 6px; padding: 5px 8px; border-top: 1px dashed #8e887f; background: #e6dcc0; }
 /* the player's own open row (author, 2026-12-01, mockup А; Fable R5): the hazard strip «Увага · Атака по тобі», the row
