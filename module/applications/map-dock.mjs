@@ -947,7 +947,9 @@ function syncWaitButton(list = waitingNow()) {
   b.classList.toggle("is-waiting", !!mine.length);
   sub.hidden = !mine.length;
   sub.querySelector(".pust-md-chk-what").textContent = line;
-  b.title = mine.length ? `${line}. Відкрити «Уникнення шкоди» найновішої атаки.` : CHECK_TIP;
+  // what a press opens: the newest item's provider says it (a check owed for 0 HP: «Отримання наслідків»)
+  const tip = mine.length ? (providerOf(mine[0])?.tip?.(mine[0]) ?? "Відкрити «Уникнення шкоди» найновішої атаки.") : "";
+  b.title = mine.length ? `${line}. ${tip}` : CHECK_TIP;
   if (mine.length) b.setAttribute("aria-label", `Зробити перевірку. ${line}`);
   else b.removeAttribute("aria-label");
   if (was !== !sub.hidden) requestAnimationFrame(sideCheck);

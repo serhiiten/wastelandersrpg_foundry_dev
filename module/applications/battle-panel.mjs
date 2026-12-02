@@ -36,6 +36,7 @@ import { endForAll, groupSession, resetGroupCounters } from "./group-end.mjs";
 import { openSessionXp } from "./session-xp.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { waitingNow } from "./waiting.mjs";
+import { waitCount } from "../rules/waiting.mjs";
 
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 const sys = () => game.system.id;
@@ -238,12 +239,16 @@ export async function focusDamage() {
  * owns every row); updated in place on `pustWaiting`, the panel isn't redrawn.
  */
 function waitChip(el, list = waitingNow()) {
-  const rows = list.filter((it) => it.kind === "dodge");
-  const names = [...new Set(rows.map((it) => it.name).filter(Boolean))];
-  el.hidden = !rows.length;
-  el.querySelector("b").textContent = String(rows.length);
-  el.title = rows.length ? `Чекають на уникнення: ${names.join(", ")}. ▶ застосує кинуті уникнення; некинуті лишаться.` : "";
-  el.setAttribute("aria-label", rows.length ? `Чекають на уникнення: ${rows.length}` : "");
+  const names = (kind) => [...new Set(list.filter((it) => it.kind === kind).map((it) => it.name).filter(Boolean))];
+  const dodge = names("dodge"), consq = names("consq");
+  const n = waitCount(list); // a fall to 0 HP may owe two checks (plan 2026-12-02-zero-hp-consequences)
+  el.hidden = !n;
+  el.querySelector("b").textContent = String(n);
+  // a sentence a kind (author's text, 2026-12-02); ▶ only touches the avoidances
+  el.title = [dodge.length ? `Чекають на уникнення: ${dodge.join(", ")}. ▶ застосує кинуті уникнення; некинуті лишаться.` : "",
+    consq.length ? `Чекають на перевірку наслідків: ${consq.join(", ")}.` : ""].filter(Boolean).join(" ");
+  const nd = list.filter((it) => it.kind === "dodge").length, nc = n - nd;
+  el.setAttribute("aria-label", [nd ? `Чекають на уникнення: ${nd}` : "", nc ? `Чекають на перевірку наслідків: ${nc}` : ""].filter(Boolean).join(". "));
 }
 const WAIT_CHIP = `<span class="pust-md-bwait" hidden><i class="fa-solid fa-hourglass-half"></i><b>0</b></span>`;
 Hooks.on("pustWaiting", ({ items }) => { for (const el of document.querySelectorAll("#pust-mapdock .pust-md-bwait")) waitChip(el, items); });

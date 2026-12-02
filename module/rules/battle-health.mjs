@@ -91,7 +91,14 @@ export function sceneEndHealth(st, L, d) {
   else if (ko?.wake) {
     if (int(L.curHp(d)) <= 0) { st.hpCur = "1"; lines.push("Опритомнює з 1 ОЗ."); }
   }
-  if (ko) delete st.ko;
+  // the check owed for a fall to 0 HP outlives the scene (author, 2026-12-02, answer 1 — А): the card names it; the marks of
+  // A6 go, and `ko` itself only when nothing is left in it (Fable 11: the HTML copy deletes it whole; same on inputs without
+  // `need` / `roll` — tests/battle-health-html.test.mjs)
+  if (ko) {
+    if (int(ko.need?.n) > 0) lines.push(KO_OWED_LINE);
+    delete ko.wake; delete ko.doomed;
+    koTidy(st);
+  }
   if (lines.length) { const c = L.chem(); c.last = `${String(c.last || "").trim()} ${lines.join(" ")}`.trim(); }
   return lines;
 }
@@ -124,6 +131,123 @@ export function writeConsq(st, plan, name) {
   st.consT = { ...(st.consT || {}), [plan.k]: false };
   if (st.consAt?.[plan.k]) { st.consAt = { ...st.consAt }; delete st.consAt[plan.k]; } // a new consequence: no clock of the old one
   return { ok: true, msg: `${SLOT_NAME[plan.k][0].toUpperCase()}${SLOT_NAME[plan.k].slice(1)} наслідок «${t}» записано.` };
+}
+
+/* ---------------- «Чекаю на тебе»: the check owed for a fall to 0 HP ---------------- */
+// plan docs/plans/2026-12-02-zero-hp-consequences-plan.md (author's answers and Fable's two verdicts, 2026-12-02)
+
+/** The scene's end card: a character still owes «Отримання наслідків» (its own row names it) */
+export const KO_OWED_LINE = "Ще не кинуто «Отримання наслідків».";
+
+const objOf = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+
+/**
+ * A character's update brings its HP from above 0 to 0 or below (wiki «Очки здоров'я, наслідки, смерть»: the player gets a
+ * Fate token and owes a ВТР check; «Друге дихання»: a new fall, a new check). Pure: `next` is the update's `system` (whole
+ * with `whole` — the sheet writes with recursive:false — else partial), `src` the stored system before it.
+ * - one more check owed, `ko.need = {n, at, scene}` (not for the doomed: answer 5 — А); `scene` is the absolute scene number
+ *   before the update (Fable 9: a super-stimpak drops it at the scene's end, in the same write that counts the scene);
+ * - one more Fate token DUE, `ko.fate` (answer 2 — Б), and `chem.koFate` so the sheet's button stays off. The token itself is
+ *   not written here: a count written from the faller's older number undid a token the player had spent a moment before
+ *   (live, 2026-12-02); one window gives it from the character's own queue (applications/battle-health.mjs koFateGive).
+ * @returns {{patch:object, need:boolean}|null} the patch to merge into `next` (nested only, never a dotted key)
+ */
+export function koFallPatch(next, src, { now = Date.now(), whole = false } = {}) {
+  const hp1 = next?.hp?.value;
+  if (hp1 === undefined || hp1 === null || hp1 === "") return null;
+  if (!(int(src?.hp?.value) > 0 && int(hp1) <= 0)) return null;
+  const base = whole ? next : src;
+  const extra = objOf(base?.engine?.extra) ?? objOf(src?.engine?.extra) ?? {};
+  const ko = { ...(objOf(extra.ko) ?? {}) };
+  const need = !ko.doomed;
+  if (need) ko.need = { n: int(objOf(ko.need)?.n) + 1, at: int(now), scene: int(objOf(src?.chem)?.sceneAbs) };
+  ko.fate = int(ko.fate) + 1;
+  return { patch: { chem: { koFate: true }, engine: { extra: { ko } } }, need };
+}
+
+/** `ko` with nothing left in it goes (a token given leaves `fate: 0`: a partial write can't delete a key). Mutates `st`. */
+function koTidy(st) {
+  const ko = objOf(st?.ko);
+  if (!ko) return;
+  if (int(ko.fate) <= 0) delete ko.fate;
+  if (!Object.keys(ko).length) delete st.ko;
+}
+
+/**
+ * Who gives the token due (one window in the world): the active player whose «Player Character» it is (`pc`), else the first
+ * active player who owns it (by id) — their own spending goes through the same queue — else the first active GM (Fable-3:
+ * with several owning players the one who plays it first). Pure. @param {{id, active, isGM, owner, pc}[]} users
+ */
+export function koGiver(users) {
+  const byId = (a, b) => String(a.id).localeCompare(String(b.id));
+  const on = (users ?? []).filter((u) => u.active).sort(byId);
+  return (on.find((u) => !u.isGM && u.owner && u.pc) ?? on.find((u) => !u.isGM && u.owner) ?? on.find((u) => u.isGM))?.id ?? null;
+}
+
+/** The checks owed and the roll waiting to be written: `{n, at, scene, roll}` or null */
+export function koOwed(ko) {
+  const k = objOf(ko), n = int(objOf(k?.need)?.n);
+  if (n <= 0) return null;
+  const r = objOf(k.roll);
+  return { n, at: int(k.need.at), scene: int(k.need.scene), roll: r ? { v: int(r.v), at: int(r.at) } : null };
+}
+
+/** One owed check answered: n − 1, `need` gone at 0, the roll gone; `ko` itself when empty. Mutates `st`. */
+export function koDone(st) {
+  const ko = objOf(st?.ko);
+  if (!ko) return;
+  const n = int(objOf(ko.need)?.n) - 1;
+  if (n > 0) ko.need = { ...ko.need, n }; else delete ko.need;
+  delete ko.roll;
+  koTidy(st);
+}
+
+/** The GM's «Без наслідків»: nothing is owed any more (the Fate token stays: answer — А). Mutates `st`. */
+export function koClear(st) {
+  const ko = objOf(st?.ko);
+  if (!ko) return;
+  delete ko.need; delete ko.roll;
+  koTidy(st);
+}
+
+/**
+ * The roll of «Отримання наслідків» follows the owed check (Fable 3: one source of the verdict for the block and the write).
+ * Without comparing clocks of two machines (the reviewer: the fall is timed by the GM, the roll by the player): the roll
+ * just made by this action (`fresh`) is the check's, and later the same roll again (`at` kept) when an aspect changes its
+ * verdict. An older roll — written already, or made before the fall — never comes back. Mutates `st`.
+ * @returns {boolean} changed
+ */
+export function koRollFrom(st, last, { fresh = false } = {}) {
+  const o = koOwed(st?.ko);
+  if (!o || last?.type !== "consq" || last.hx) return false;
+  const v = int(last.verdict), at = int(last.time);
+  if (!fresh && o.roll?.at !== at) return false;
+  if (o.roll && o.roll.v === v && o.roll.at === at) return false;
+  st.ko = { ...st.ko, roll: { v, at } };
+  return true;
+}
+
+/** The scene of the fall owed has ended already (its 19+ wakes the character at once): `chem.sceneAbs` past `need.scene` */
+export const koLate = (st) => { const o = koOwed(st?.ko); return !!o && int(st?.chem?.sceneAbs) > o.scene; };
+
+/** The 19+ button of «Записати наслідок»: «у кінці сцени» only while that scene goes on (dispatcher, 2026-12-02) */
+export const wakeLabel = (late) => (late ? "Опритомніти з 1 ОЗ" : "Опритомніти з 1 ОЗ у кінці сцени");
+
+/**
+ * «Записати наслідок» of «Отримання наслідків» on the character's state (A6 and the check owed for a fall): the plan
+ * written (writeConsq), the owed check answered (koDone; Fable 2: here, never in writeConsq, which «Медична допомога»
+ * calls too). Rolled after the scene of the fall ended, 19+ wakes the character now (author, answer 1 — А): there is no
+ * scene's end left to wake at. Mutates `st`. @returns {{ok:boolean, msg:string}}
+ */
+export function answerConsq(st, plan, name, hpNow) {
+  const owed = koOwed(st.ko);
+  let out;
+  if (owed && plan.kind === "wake" && koLate(st)) {
+    if (int(hpNow) <= 0) { st.hpCur = "1"; out = { ok: true, msg: "Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ." }; }
+    else out = { ok: true, msg: "Без наслідків." };
+  } else out = writeConsq(st, plan, name);
+  if (out.ok && owed) koDone(st);
+  return out;
 }
 
 /* ---------------- A7 ---------------- */

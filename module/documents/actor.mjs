@@ -7,6 +7,7 @@
 import { mine } from "../helpers/main-window.mjs";
 import { cargoHurtAt } from "../rules/caravan-adapter.mjs";
 import { activeStates } from "../rules/states.mjs";
+import { koFallPatch } from "../rules/battle-health.mjs";
 
 export class WastelandersActor extends Actor {
   /** Actor types whose tokens follow the rules below */
@@ -186,6 +187,17 @@ export class WastelandersActor extends Actor {
     }
     // a caravan: was its cargo already «suffering» before this update? (see _onUpdate)
     if (this.type === "caravan") options.pustCargoHurt = cargoHurtAt(this.system.hp?.value, this.system.hp?.max);
+    // a player's character falls to 0 HP (author, 2026-12-02; plan docs/plans/2026-12-02-zero-hp-consequences-plan.md, Fable's
+    // verdicts): in this very write the check of «Отримання наслідків» is owed and a Fate token falls due — one place for every
+    // way the HP change (damage, the sheet, the token's bar, states, chems). Only this window runs it, so F5 and a second
+    // window add nothing. Nested only, never a dotted key beside `system` (Fable 1). An unlinked token's actor is left out
+    // (its marks would live in the delta, the source reads game.actors); an import passes `pustNoKo`.
+    if (this.type === "character" && !this.isToken && this.hasPlayerOwner && !options.pustNoKo && changed.system && typeof changed.system === "object") {
+      try {
+        const r = koFallPatch(changed.system, this._source.system, { whole: options.recursive === false });
+        if (r) foundry.utils.mergeObject(changed.system, r.patch); // the token due is given by one window (koFateGive)
+      } catch (err) { console.warn("Пустельники | 0 ОЗ", err); }
+    }
   }
 
   /** @inheritdoc */

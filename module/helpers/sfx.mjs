@@ -16,7 +16,7 @@ export const SFX = {
   round: "round.wav",
   fate: "fate.wav",
   caps: "caps.wav",
-  waits: "waits.wav", // «Чекаю на тебе» (author, 2026-12-02): an attack starts waiting for the player's avoidance
+  waits: "waits.wav", // «Чекаю на тебе» (author, 2026-12-02): an attack waits for the avoidance, a fall for «Отримання наслідків»
 };
 
 /** One card, one sound: the first kind of this list that the card has */
@@ -60,7 +60,7 @@ const last = {};
 export function initSfx() {
   game.settings.register(game.system.id, SETTING, {
     name: "Звуки подій",
-    hint: "Короткий звук, коли в чаті з'являється картка події: нове коло дій, витрачений жетон Долі, критичний успіх, хтось вибуває, шкода радіацією, Кришки з торгівлі каравану. А ще коли атака ворога починає чекати на уникнення твого персонажа. Гучність задає повзунок Interface на вкладці Playlists.",
+    hint: "Короткий звук, коли в чаті з'являється картка події: нове коло дій, витрачений жетон Долі, критичний успіх, хтось вибуває, шкода радіацією, Кришки з торгівлі каравану. А ще коли атака ворога починає чекати на уникнення твого персонажа або падіння до 0 ОЗ — на перевірку наслідків. Гучність задає повзунок Interface на вкладці Playlists.",
     scope: "client",
     config: true,
     type: Boolean,
@@ -68,12 +68,33 @@ export function initSfx() {
   });
 }
 
-/** Play one sound of the system on this client, on the «Interface» channel */
+/**
+ * The sounds of this client one after another, never over each other (author, 2026-12-02, plan 2026-12-02-zero-hp-
+ * consequences, answer 3 — А): a fall to 0 HP brings «waits» (the HP update comes first) and then the damage card's «out».
+ * The next one starts when the last one ended: its «end» event, or its own length if the event never comes; no pause of
+ * our own. Before the user's first gesture Foundry holds the loading of a sound (`game.audio.unlock`), so the queue waits
+ * too and then plays what came, one after another (before the queue they all played at once then).
+ */
+let chain = Promise.resolve();
+
+/** Play one sound of the system on this client, on the «Interface» channel, after the one playing now */
 export function playSfx(kind) {
   const file = SFX[kind];
   if (!file) return;
+  chain = chain.then(() => playOne(file)).catch((err) => console.warn("Пустельники | event sound", err));
+}
+
+async function playOne(file) {
   const AH = foundry.audio?.AudioHelper ?? globalThis.AudioHelper;
-  AH?.play({ src: `systems/${game.system.id}/assets/sounds/${file}`, volume: 0.8, autoplay: true, loop: false, channel: "interface" }, false);
+  const sound = await AH?.play({ src: `systems/${game.system.id}/assets/sounds/${file}`, volume: 0.8, autoplay: true, loop: false, channel: "interface" }, false);
+  if (!sound?.addEventListener) return;
+  await new Promise((done) => {
+    const ms = Number(sound.duration) * 1000;
+    const t = setTimeout(done, Number.isFinite(ms) && ms > 0 ? ms : 0);
+    const end = () => { clearTimeout(t); done(); };
+    sound.addEventListener("end", end, { once: true });
+    sound.addEventListener("stop", end, { once: true });
+  });
 }
 
 /** A sound of an event that is no card («waits»): the setting, one window of the user, the gap */

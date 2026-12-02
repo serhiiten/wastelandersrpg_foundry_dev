@@ -14,7 +14,7 @@ import { speciesToX } from "./designer.mjs";
 import { usePowerCell } from "./power-cell.mjs";
 import { CONS_PRICE, consPlan, healPlan, supPlan } from "./char-services.mjs";
 import { chemReset, freePerk, usePerk } from "./perk-uses.mjs";
-import { dropSituational, sceneEndHealth } from "./battle-health.mjs";
+import { dropSituational, koClear, sceneEndHealth } from "./battle-health.mjs";
 import { isCoverText } from "./cover.mjs";
 import { GRANTS, GRANT_FEATS, SKILL_IMPS, grantTarget, lastingCaps, startPicks, stepSkill } from "./skill-sources.mjs";
 import {
@@ -697,6 +697,11 @@ export function createController(st, L, { toast = () => {}, rng, cat } = {}) {
         sceneEndHealth(st, L, compute(st));
         return true;
       }
+      // the GM's «Без наслідків» (plan 2026-12-02-zero-hp-consequences, answer 4 — А): the check owed for a fall is taken back;
+      // the button is the GM's only (the sheet's template); the Fate token stays
+      case "ko-clear":
+        koClear(st);
+        return true;
       // the doomed (A6, author 2026-11-21): the adrenaline still works — the table decides — but says so
       case "ko-adren":
         if (st.ko?.doomed) toast("Персонаж приречений: за правилами адреналін на приречених не діє. Вирішує стіл.", "bad");

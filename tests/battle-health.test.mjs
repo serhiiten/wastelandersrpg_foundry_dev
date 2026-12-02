@@ -241,5 +241,138 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   eq(L.hpMaxNow(Rc.compute(st)), max0 - 3, "Камікадзе patient: «Лікування наслідків» cuts max HP by exactly the roll, no +2");
 }
 
+/* ---------- «Чекаю на тебе»: the check owed for a fall to 0 HP (plan 2026-12-02-zero-hp-consequences) ---------- */
+{
+  const src = (hp, fate = 3, ko = undefined, scene = 7) => ({ hp: { value: hp }, fate: { value: fate }, chem: { sceneAbs: scene, koFate: false }, engine: { fdCur: "", extra: { medDay: { day: 1, n: 1 }, ...(ko ? { ko } : {}) } } });
+  // a partial write (the GM's damage): the base is the stored system; nested only, the rest of engine.extra untouched by the patch
+  let r = H.koFallPatch({ hp: { value: 0 } }, src(5), { now: 1000 });
+  eq(r.patch, { chem: { koFate: true }, engine: { extra: { ko: { need: { n: 1, at: 1000, scene: 7 }, fate: 1 } } } }, "koFallPatch: partial, one check owed, one token due");
+  ok(!("fate" in r.patch), "koFallPatch: the token count itself is not written by the faller (the race found live)");
+  ok(!Object.keys(r.patch).some((k) => k.includes(".")), "koFallPatch: no dotted key (Fable 1)");
+  // a whole write (the sheet, recursive:false): the base is the snapshot in the write itself
+  const whole = { ...src(-2, 5, { roll: { v: 1, at: 9 } }), chem: { sceneAbs: 8 } };
+  r = H.koFallPatch(whole, src(4, 2, undefined, 7), { now: 2000, whole: true });
+  eq(r.patch.engine.extra.ko, { roll: { v: 1, at: 9 }, need: { n: 1, at: 2000, scene: 7 }, fate: 1 }, "koFallPatch: whole — the snapshot's ko kept; the scene before the write (Fable 9)");
+  // no fall
+  ok(H.koFallPatch({ hp: { value: 0 } }, src(0)) === null, "koFallPatch: 0 → 0 is no fall (a second write, F5, another window)");
+  ok(H.koFallPatch({ hp: { value: -3 } }, src(-1)) === null, "koFallPatch: below 0 again is no fall");
+  ok(H.koFallPatch({ fate: { value: 1 } }, src(5)) === null, "koFallPatch: no HP in the write");
+  ok(H.koFallPatch({ hp: { value: 2 } }, src(5)) === null, "koFallPatch: hurt, still up");
+  // a second fall before the roll (wiki «Друге дихання»: the check again) — two owed, two tokens due if not yet given
+  r = H.koFallPatch({ hp: { value: 0 } }, src(5, 4, { need: { n: 1, at: 10, scene: 6 }, fate: 1 }), { now: 3000 });
+  eq([r.patch.engine.extra.ko.need.n, r.patch.engine.extra.ko.fate], [2, 2], "koFallPatch: a second fall owes two, a second token due");
+  // the doomed: the token, no check (answer 5 — А)
+  r = H.koFallPatch({ hp: { value: 0 } }, src(1, 0, { doomed: true }), { now: 4000 });
+  eq([r.need, r.patch.engine.extra.ko], [false, { doomed: true, fate: 1 }], "koFallPatch: the doomed gets the token, owes no check");
+  // who gives: the first active player owning it, else the first active GM
+  const U = (id, active, isGM, owner) => ({ id, active, isGM, owner });
+  eq(H.koGiver([U("b", true, true, true), U("p2", true, false, true), U("p1", true, false, true)]), "p1", "koGiver: the first active owning player");
+  eq(H.koGiver([U("g2", true, true, true), U("g1", true, true, true), U("p1", false, false, true), U("x", true, false, false)]), "g1", "koGiver: no player here — the first active GM");
+  eq(H.koGiver([U("p1", false, false, true)]), null, "koGiver: nobody active");
+  eq(H.koGiver([U("g1", true, true, true)]), "g1", "koGiver: only the GM");
+  eq(H.koGiver([{ ...U("p1", true, false, true) }, { ...U("p2", true, false, true), pc: true }]), "p2", "koGiver: the player whose character it is, first (Fable-3)");
+  eq(H.koGiver([U("p1", false, false, true), U("p2", true, false, true)]), "p2", "koGiver: an owner away is skipped");
+  // a token given leaves `fate: 0` (a partial write can't delete a key): the tidy drops it with an empty ko
+  const t1 = { ko: { fate: 0, need: { n: 1, at: 1, scene: 1 } } }; H.koDone(t1);
+  ok(!("ko" in t1), "koDone: `fate: 0` is nothing — ko goes");
+  const t2 = { ko: { fate: 1, need: { n: 1, at: 1, scene: 1 } } }; H.koClear(t2);
+  eq(t2.ko, { fate: 1 }, "koClear: a token still due stays");
+}
+{
+  // koOwed / koDone / koClear / koRollFrom
+  ok(H.koOwed(undefined) === null && H.koOwed({ wake: true }) === null, "koOwed: nothing owed");
+  eq(H.koOwed({ need: { n: 2, at: 5, scene: 3 }, roll: { v: 1, at: 7 } }), { n: 2, at: 5, scene: 3, roll: { v: 1, at: 7 } }, "koOwed: the owed and the roll");
+  let st = { ko: { need: { n: 2, at: 5, scene: 3 }, roll: { v: 1, at: 7 } } };
+  H.koDone(st);
+  eq(st.ko, { need: { n: 1, at: 5, scene: 3 } }, "koDone: one answered, the roll gone");
+  H.koDone(st);
+  ok(!("ko" in st), "koDone: the last one takes ko with it");
+  st = { ko: { need: { n: 1, at: 5, scene: 3 }, doomed: true } };
+  H.koDone(st);
+  eq(st.ko, { doomed: true }, "koDone: A6's marks stay");
+  st = { ko: { need: { n: 3, at: 5, scene: 3 }, roll: { v: 2, at: 6 } } };
+  H.koClear(st);
+  ok(!("ko" in st), "koClear: the GM takes it back");
+  // the roll follows the owed check, and its verdict after an aspect (Fable 3); no clocks compared (the reviewer)
+  st = { ko: { need: { n: 1, at: 100, scene: 3 } } };
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 0, time: 50 }), "koRollFrom: an old roll (not made by this action) never attaches");
+  ok(!H.koRollFrom(st, { type: "med", verdict: 0, time: 150 }, { fresh: true }), "koRollFrom: another check");
+  ok(H.koRollFrom(st, { type: "consq", verdict: 0, time: 20 }, { fresh: true }) && st.ko.roll.v === 0, "koRollFrom: a fresh roll attaches, whatever the player's clock says");
+  ok(H.koRollFrom(st, { type: "consq", verdict: 1, time: 20 }) && st.ko.roll.v === 1, "koRollFrom: an aspect raised the same roll's verdict");
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 1, time: 20 }), "koRollFrom: the same, no write");
+  ok(!H.koRollFrom({}, { type: "consq", verdict: 1, time: 150 }, { fresh: true }), "koRollFrom: nothing owed, a manual check — untouched");
+  // the reviewer's case: two owed, one written; the written roll (hx) doesn't come back for the second
+  st = { ko: { need: { n: 2, at: 100, scene: 3 } } };
+  H.koRollFrom(st, { type: "consq", verdict: 2, time: 150 }, { fresh: true });
+  H.koDone(st);
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 2, time: 150, hx: "Легкий наслідок «…» записано." }), "koRollFrom: a written roll never answers the next check");
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 2, time: 150 }), "koRollFrom: nor without its mark, when not fresh");
+  eq(st.ko, { need: { n: 1, at: 100, scene: 3 } }, "koRollFrom: the second check still waits for its roll");
+}
+{
+  // «Медична допомога» writing a light consequence doesn't answer the owed check (Fable 2: koDone lives in consqWrite only)
+  const st = fresh();
+  st.ko = { need: { n: 1, at: 5, scene: 1 } };
+  H.writeConsq(st, H.consqPlan(2, st.cons, 1), "Синець");
+  eq(st.ko, { need: { n: 1, at: 5, scene: 1 } }, "writeConsq leaves the owed check");
+}
+{
+  // the scene's end: the check owed outlives it and is named; A6's marks go (answer 1 — А)
+  const st = fresh();
+  st.ko = { need: { n: 1, at: 5, scene: 1 }, roll: { v: 2, at: 6 }, wake: true };
+  const L = logic(st);
+  L.endScene(true);
+  const lines = H.sceneEndHealth(st, L, Rc.compute(st));
+  eq(st.ko, { need: { n: 1, at: 5, scene: 1 }, roll: { v: 2, at: 6 } }, "sceneEndHealth: need / roll stay, wake goes");
+  ok(lines.includes(H.KO_OWED_LINE), `sceneEndHealth: the owed line («${lines.join(" ")}»)`);
+  const st2 = fresh(); st2.ko = { wake: true };
+  const L2 = logic(st2); L2.endScene(true);
+  H.sceneEndHealth(st2, L2, Rc.compute(st2));
+  ok(!("ko" in st2), "sceneEndHealth: an empty ko goes (the HTML copy's way)");
+  const st3 = fresh(); st3.ko = { fate: 1, wake: true };
+  const L3 = logic(st3); L3.endScene(true);
+  H.sceneEndHealth(st3, L3, Rc.compute(st3));
+  eq(st3.ko, { fate: 1 }, "sceneEndHealth: a token still due stays");
+}
+{
+  // st.ko.need survives the round trip of the adapter (Fable 18)
+  const st = fresh();
+  st.ko = { need: { n: 1, at: 5, scene: 1 }, roll: { v: 0, at: 6 } };
+  const back = actorToState(stateToActor(st));
+  eq(back.ko, st.ko, "the adapter keeps ko.need / ko.roll");
+}
+
+{
+  // answerConsq: the write and the owed check together; 19+ after the scene of the fall → 1 HP now (author, answer 1 — А)
+  let st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 5 }; st.ko = { need: { n: 1, at: 1, scene: 5 } };
+  let out = H.answerConsq(st, H.consqPlan(1, st.cons, 1), "Вивих", 0);
+  eq([out.ok, st.cons.m, "ko" in st], [true, "Вивих", false], "answerConsq: the slot written, the check answered");
+  st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 6 }; st.ko = { need: { n: 1, at: 1, scene: 5 } }; st.hpCur = "0";
+  out = H.answerConsq(st, H.consqPlan(3, st.cons, 1), "", 0);
+  eq([out.msg, st.hpCur, "ko" in st], ["Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ.", "1", false], "answerConsq: 19+ after the scene — 1 HP now, no wake mark");
+  st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 6 }; st.ko = { need: { n: 1, at: 1, scene: 5 } }; st.hpCur = "5";
+  out = H.answerConsq(st, H.consqPlan(3, st.cons, 1), "", 5);
+  eq([out.msg, st.hpCur], ["Без наслідків.", "5"], "answerConsq: 19+ after the scene, already up («Друге дихання») — HP untouched");
+  st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 5 }; st.ko = { need: { n: 2, at: 1, scene: 5 } };
+  out = H.answerConsq(st, H.consqPlan(3, st.cons, 1), "", 0);
+  eq([st.ko.wake, st.ko.need.n], [true, 1], "answerConsq: 19+ in the scene — the wake mark, one check left");
+  st = fresh(); st.cons.l = "Синець";
+  out = H.answerConsq(st, H.consqPlan(2, st.cons, 1), "Подряпина", 0);
+  eq([out.ok, st.cons.m, "ko" in st], [true, "Подряпина", false], "answerConsq: nothing owed — A6 as before");
+  out = H.answerConsq(st, H.consqPlan(2, st.cons, 1), "", 0);
+  ok(!out.ok, "answerConsq: a refused write answers nothing");
+  // the 19+ button: «у кінці сцени» only while the scene of the fall goes on (dispatcher, 2026-12-02)
+  const lt = (abs, ko) => ({ chem: { sceneAbs: abs }, ko });
+  eq([H.koLate(lt(5, { need: { n: 1, at: 1, scene: 5 } })), H.koLate(lt(6, { need: { n: 1, at: 1, scene: 5 } })), H.koLate(lt(6, undefined))], [false, true, false], "koLate: the scene of the fall ended; nothing owed — not late");
+  eq([H.wakeLabel(false), H.wakeLabel(true)], ["Опритомніти з 1 ОЗ у кінці сцени", "Опритомніти з 1 ОЗ"], "wakeLabel");
+}
+{
+  // the GM's «Без наслідків» through the sheet's controller (answer 4 — А)
+  const st = fresh(); st.ko = { need: { n: 1, at: 1, scene: 1 }, roll: { v: 0, at: 2 }, doomed: true };
+  const L = logic(st);
+  createController(st, L).act("ko-clear", {});
+  eq(st.ko, { doomed: true }, "ko-clear: the check owed goes, A6's marks stay");
+}
+
 console.log(failures ? `battle-health: ${failures} of ${checks} FAILED` : `battle-health: OK (${checks} checks)`);
 process.exit(failures ? 1 : 0);

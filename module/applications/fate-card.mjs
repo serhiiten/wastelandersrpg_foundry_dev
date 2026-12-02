@@ -26,8 +26,18 @@ export function fateNow(actor) {
   try { const st = readState(actor); return fdOf(st, compute(st)); } catch (_) { return null; }
 }
 
+/**
+ * The token for a fall to 0 HP (author, 2026-12-02, answer 2 — Б) is given and announced by one window
+ * (applications/battle-health.mjs koFateGive). An action of the sheet or the panel around it would post its own card for
+ * the changed count too (Fable-2, blocking): the giver notes the +1 here and `postFateIfChanged` takes it, so the card is
+ * one. `fateSnap` at the start of an action wipes a note left with no action around it.
+ */
+const KO_NOTED = new Map();
+export const noteKoFate = (actorId, n = 1) => KO_NOTED.set(actorId, (KO_NOTED.get(actorId) ?? 0) + n);
+
 /** Before an action: the stored count and what it means (a blank count follows the maximum) */
 export function fateSnap(actor) {
+  KO_NOTED.delete(actor?.id);
   try { const st = readState(actor); return { raw: String(st.fdCur ?? ""), n: fdOf(st, compute(st)) }; } catch (_) { return null; }
 }
 
@@ -36,9 +46,10 @@ export function fateSnap(actor) {
  * maximum (a perk taken, a new character) is not a token spent or gained, so it posts nothing.
  */
 export async function postFateIfChanged(actor, before) {
-  const after = fateSnap(actor);
+  const noted = KO_NOTED.get(actor?.id) ?? 0;
+  const after = fateSnap(actor); // wipes the note: taken here
   if (!before || !after || before.raw === after.raw) return null;
-  return postFateChange(actor, before.n, after.n);
+  return postFateChange(actor, before.n + noted, after.n);
 }
 
 /* ----- Припаси (author, 2026-11-15): the same cards for supplies ----- */
@@ -67,11 +78,12 @@ export async function postSupIfChanged(actor, before) {
 }
 
 /** The chat card for a change from `was` to `now` (nothing when it didn't change) */
-export async function postFateChange(actor, was, now) {
+export async function postFateChange(actor, was, now, { why = "" } = {}) {
   if (was == null || now == null || was === now) return null;
   const spend = now < was, n = Math.abs(now - was);
   const tokens = n === 1 ? "жетон Долі" : `${n} ${plural(n, "жетон", "жетони", "жетонів")} Долі`;
-  const what = `${spend ? "витрачає" : "отримує"} ${tokens}`;
+  // `why`: «за падіння до 0 ОЗ» (author's text, 2026-12-02; wiki «Жетони Долі…»: one token when the HP reach 0)
+  const what = `${spend ? "витрачає" : "отримує"} ${tokens}${why ? ` ${why}` : ""}`;
   const content = `<div class="pust-chat pust-fdcard ${spend ? "spend" : "gain"}"><i class="fa-solid fa-clover"></i>`
     + `<span><b>${esc(actor.name)}</b> ${what}</span>`
     + `<span class="pust-fdcard-n" title="Жетонів Долі тепер">${now}</span></div>`;
