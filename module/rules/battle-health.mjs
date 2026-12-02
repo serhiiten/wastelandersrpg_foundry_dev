@@ -200,17 +200,37 @@ export function koClear(st) {
 }
 
 /**
- * The roll of «Отримання наслідків» follows the owed check (Fable 3: one source of the verdict for the block and the write):
- * `last` a consq roll made after the fall → `ko.roll = {v, at}`, and its verdict again after an aspect. Mutates `st`.
+ * The roll of «Отримання наслідків» follows the owed check (Fable 3: one source of the verdict for the block and the write).
+ * Without comparing clocks of two machines (the reviewer: the fall is timed by the GM, the roll by the player): the roll
+ * just made by this action (`fresh`) is the check's, and later the same roll again (`at` kept) when an aspect changes its
+ * verdict. An older roll — written already, or made before the fall — never comes back. Mutates `st`.
  * @returns {boolean} changed
  */
-export function koRollFrom(st, last) {
+export function koRollFrom(st, last, { fresh = false } = {}) {
   const o = koOwed(st?.ko);
-  if (!o || last?.type !== "consq" || int(last.time) < o.at) return false;
+  if (!o || last?.type !== "consq" || last.hx) return false;
   const v = int(last.verdict), at = int(last.time);
+  if (!fresh && o.roll?.at !== at) return false;
   if (o.roll && o.roll.v === v && o.roll.at === at) return false;
   st.ko = { ...st.ko, roll: { v, at } };
   return true;
+}
+
+/**
+ * «Записати наслідок» of «Отримання наслідків» on the character's state (A6 and the check owed for a fall): the plan
+ * written (writeConsq), the owed check answered (koDone; Fable 2: here, never in writeConsq, which «Медична допомога»
+ * calls too). Rolled after the scene of the fall ended, 19+ wakes the character now (author, answer 1 — А): there is no
+ * scene's end left to wake at. Mutates `st`. @returns {{ok:boolean, msg:string}}
+ */
+export function answerConsq(st, plan, name, hpNow) {
+  const owed = koOwed(st.ko);
+  let out;
+  if (owed && plan.kind === "wake" && int(st.chem?.sceneAbs) > owed.scene) {
+    if (int(hpNow) <= 0) { st.hpCur = "1"; out = { ok: true, msg: "Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ." }; }
+    else out = { ok: true, msg: "Без наслідків." };
+  } else out = writeConsq(st, plan, name);
+  if (out.ok && owed) koDone(st);
+  return out;
 }
 
 /* ---------------- A7 ---------------- */

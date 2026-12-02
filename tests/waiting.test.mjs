@@ -1,7 +1,7 @@
 // «Чекаю на тебе» outside the chat (author, 2026-12-02; module/rules/waiting.mjs): the attacks that wait for this user,
 // their order, what counts as a change, when the sound may play, the dock's words and the strip's data.
 // Run: node tests/waiting.test.mjs
-import { dodgeWaits, mergeWaits, waitDiff, waitSig, dockLine, dodgeBar, consqWaits, consqBar, waitCount } from "../module/rules/waiting.mjs";
+import { dodgeWaits, mergeWaits, waitDiff, waitSig, dockLine, dodgeBar, consqWaits, consqBar, waitCount, pickWait } from "../module/rules/waiting.mjs";
 
 let failures = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { failures++; console.log("FAIL " + m); } };
@@ -98,6 +98,17 @@ eq(dodgeBar({ ...w[0], src: "" }).who, "Ворог", "strip: a nameless attacker
   // the strip
   eq([consqBar(a).head, consqBar(a).text, consqBar(a).buttons.map((x) => x.act)], ["0 ОЗ · ти вибуваєш зі сцени", "Отримання наслідків: перевірка ВТР", ["roll"]], "strip: before the roll");
   eq([consqBar(b).text, consqBar(b).buttons.map((x) => x.act)], ["Кинуто: Невдача. Запиши наслідок.", ["write"]], "strip: after the roll, no second roll");
+}
+
+{
+  // the strip's item (the reviewer: no test for it): the newest one whose check isn't the panel's
+  const dd = { kind: "dodge", key: "m|r0", at: 300 }, cq = { kind: "consq", key: "v|1", at: 200 }, d2 = { kind: "dodge", key: "m|r1", at: 100 };
+  const L = [dd, cq, d2];
+  eq([pickWait(L, "consq").it.key, pickWait(L, "consq").more], ["m|r0", 1], "pickWait: an attack over «Отримання наслідків», one more attack");
+  eq([pickWait(L, "dodge").it.key, pickWait(L, "dodge").more], ["v|1", 0], "pickWait: the check owed over «Уникнення шкоди»");
+  eq(pickWait(L, "attack").it.key, "m|r0", "pickWait: over another check the newest");
+  eq(pickWait([cq], "consq"), { it: null, more: 0 }, "pickWait: the panel already on it — no strip");
+  eq(dockLine([{ kind: "consq", key: "x", n: 21, status: "wait" }]), "0 ОЗ · чекає 21 перевірка наслідків", "dock: 21 — the verb agrees");
 }
 
 console.log(failures ? `${failures} of ${checks} checks FAILED` : `${checks}/${checks} checks passed`);

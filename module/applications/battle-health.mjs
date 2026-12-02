@@ -13,7 +13,7 @@ import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { compute, drugOf } from "../rules/core.mjs";
 import { chatType } from "../rules/battle.mjs";
-import { consqPlan, writeConsq, koDone, koOwed, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
+import { consqPlan, writeConsq, answerConsq, koOwed, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
 import { waitDice } from "../helpers/dice-rolls.mjs";
 import { isCoverText } from "../rules/cover.mjs";
 import { postSupIfChanged, supSnap } from "./fate-card.mjs";
@@ -192,20 +192,11 @@ export function consqHtml(o, done = "") {
 
 /** The press: written on the roller's own character. @returns {Promise<string>} what was done, "" when refused */
 export async function consqWrite(actor, last, kind, name) {
-  const res = await runAction(actor, (st) => {
+  const res = await runAction(actor, (st, L) => {
     const plan = consqPlan(last.verdict, st.cons, compute(st).medSlots);
     if ((kind === "wake") !== (plan.kind === "wake") || (kind === "doomed") !== (plan.kind === "doomed")) return { ok: false, msg: "Слоти наслідків змінилися: кинь перевірку ще раз." };
-    // the check owed for a fall to 0 HP is answered here, in the same write (Fable 2: not in writeConsq, which «Медична
-    // допомога» calls too); rolled after the scene of the fall ended, 19+ wakes the character now (author, answer 1 — А)
-    const owed = koOwed(st.ko);
-    const late = !!owed && plan.kind === "wake" && int(st.chem?.sceneAbs) > owed.scene;
-    let out;
-    if (late) {
-      if (int(st.hpCur === "" ? 1 : st.hpCur) <= 0) st.hpCur = "1";
-      out = { ok: true, msg: "Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ." };
-    } else out = writeConsq(st, plan, name);
-    if (out.ok && owed) koDone(st);
-    return out;
+    // the check owed for a fall to 0 HP is answered in the same write (rules/battle-health.mjs answerConsq)
+    return answerConsq(st, plan, name, L.curHp(compute(st)));
   }, { quiet: true });
   if (!res?.ok) { notify.warn(res?.msg || "Наслідок не записано."); return ""; }
   await postChat({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="pust-chat pust-hxcard"><h4><i class="fa-solid fa-heart-crack"></i> Отримання наслідків</h4><p>${esc(res.msg)}</p></div>` });

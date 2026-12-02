@@ -281,14 +281,21 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   st = { ko: { need: { n: 3, at: 5, scene: 3 }, roll: { v: 2, at: 6 } } };
   H.koClear(st);
   ok(!("ko" in st), "koClear: the GM takes it back");
-  // the roll follows the owed check, and its verdict after an aspect (Fable 3)
+  // the roll follows the owed check, and its verdict after an aspect (Fable 3); no clocks compared (the reviewer)
   st = { ko: { need: { n: 1, at: 100, scene: 3 } } };
-  ok(!H.koRollFrom(st, { type: "consq", verdict: 0, time: 50 }), "koRollFrom: a roll before the fall is not this check");
-  ok(!H.koRollFrom(st, { type: "med", verdict: 0, time: 150 }), "koRollFrom: another check");
-  ok(H.koRollFrom(st, { type: "consq", verdict: 0, time: 150 }) && st.ko.roll.v === 0, "koRollFrom: the roll kept");
-  ok(H.koRollFrom(st, { type: "consq", verdict: 1, time: 150 }) && st.ko.roll.v === 1, "koRollFrom: an aspect raised the verdict");
-  ok(!H.koRollFrom(st, { type: "consq", verdict: 1, time: 150 }), "koRollFrom: the same, no write");
-  ok(!H.koRollFrom({}, { type: "consq", verdict: 1, time: 150 }), "koRollFrom: nothing owed, a manual check — untouched");
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 0, time: 50 }), "koRollFrom: an old roll (not made by this action) never attaches");
+  ok(!H.koRollFrom(st, { type: "med", verdict: 0, time: 150 }, { fresh: true }), "koRollFrom: another check");
+  ok(H.koRollFrom(st, { type: "consq", verdict: 0, time: 20 }, { fresh: true }) && st.ko.roll.v === 0, "koRollFrom: a fresh roll attaches, whatever the player's clock says");
+  ok(H.koRollFrom(st, { type: "consq", verdict: 1, time: 20 }) && st.ko.roll.v === 1, "koRollFrom: an aspect raised the same roll's verdict");
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 1, time: 20 }), "koRollFrom: the same, no write");
+  ok(!H.koRollFrom({}, { type: "consq", verdict: 1, time: 150 }, { fresh: true }), "koRollFrom: nothing owed, a manual check — untouched");
+  // the reviewer's case: two owed, one written; the written roll (hx) doesn't come back for the second
+  st = { ko: { need: { n: 2, at: 100, scene: 3 } } };
+  H.koRollFrom(st, { type: "consq", verdict: 2, time: 150 }, { fresh: true });
+  H.koDone(st);
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 2, time: 150, hx: "Легкий наслідок «…» записано." }), "koRollFrom: a written roll never answers the next check");
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 2, time: 150 }), "koRollFrom: nor without its mark, when not fresh");
+  eq(st.ko, { need: { n: 1, at: 100, scene: 3 } }, "koRollFrom: the second check still waits for its roll");
 }
 {
   // «Медична допомога» writing a light consequence doesn't answer the owed check (Fable 2: koDone lives in consqWrite only)
@@ -317,6 +324,34 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   st.ko = { need: { n: 1, at: 5, scene: 1 }, roll: { v: 0, at: 6 } };
   const back = actorToState(stateToActor(st));
   eq(back.ko, st.ko, "the adapter keeps ko.need / ko.roll");
+}
+
+{
+  // answerConsq: the write and the owed check together; 19+ after the scene of the fall → 1 HP now (author, answer 1 — А)
+  let st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 5 }; st.ko = { need: { n: 1, at: 1, scene: 5 } };
+  let out = H.answerConsq(st, H.consqPlan(1, st.cons, 1), "Вивих", 0);
+  eq([out.ok, st.cons.m, "ko" in st], [true, "Вивих", false], "answerConsq: the slot written, the check answered");
+  st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 6 }; st.ko = { need: { n: 1, at: 1, scene: 5 } }; st.hpCur = "0";
+  out = H.answerConsq(st, H.consqPlan(3, st.cons, 1), "", 0);
+  eq([out.msg, st.hpCur, "ko" in st], ["Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ.", "1", false], "answerConsq: 19+ after the scene — 1 HP now, no wake mark");
+  st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 6 }; st.ko = { need: { n: 1, at: 1, scene: 5 } }; st.hpCur = "5";
+  out = H.answerConsq(st, H.consqPlan(3, st.cons, 1), "", 5);
+  eq([out.msg, st.hpCur], ["Без наслідків.", "5"], "answerConsq: 19+ after the scene, already up («Друге дихання») — HP untouched");
+  st = fresh(); st.chem = { ...(st.chem || {}), sceneAbs: 5 }; st.ko = { need: { n: 2, at: 1, scene: 5 } };
+  out = H.answerConsq(st, H.consqPlan(3, st.cons, 1), "", 0);
+  eq([st.ko.wake, st.ko.need.n], [true, 1], "answerConsq: 19+ in the scene — the wake mark, one check left");
+  st = fresh(); st.cons.l = "Синець";
+  out = H.answerConsq(st, H.consqPlan(2, st.cons, 1), "Подряпина", 0);
+  eq([out.ok, st.cons.m, "ko" in st], [true, "Подряпина", false], "answerConsq: nothing owed — A6 as before");
+  out = H.answerConsq(st, H.consqPlan(2, st.cons, 1), "", 0);
+  ok(!out.ok, "answerConsq: a refused write answers nothing");
+}
+{
+  // the GM's «Без наслідків» through the sheet's controller (answer 4 — А)
+  const st = fresh(); st.ko = { need: { n: 1, at: 1, scene: 1 }, roll: { v: 0, at: 2 }, doomed: true };
+  const L = logic(st);
+  createController(st, L).act("ko-clear", {});
+  eq(st.ko, { doomed: true }, "ko-clear: the check owed goes, A6's marks stay");
 }
 
 console.log(failures ? `battle-health: ${failures} of ${checks} FAILED` : `battle-health: OK (${checks} checks)`);

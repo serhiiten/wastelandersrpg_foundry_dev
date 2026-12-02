@@ -71,8 +71,9 @@ export function initSfx() {
 /**
  * The sounds of this client one after another, never over each other (author, 2026-12-02, plan 2026-12-02-zero-hp-
  * consequences, answer 3 — А): a fall to 0 HP brings «waits» (the HP update comes first) and then the damage card's «out».
- * The next one starts when the last one ended: its «end» event, or its own length if the event never comes (an audio
- * context still locked); no pause of our own.
+ * The next one starts when the last one ended: its «end» event, or its own length if the event never comes; no pause of
+ * our own. Before the user's first gesture Foundry holds the loading of a sound (`game.audio.unlock`), so the queue waits
+ * too and then plays what came, one after another (before the queue they all played at once then).
  */
 let chain = Promise.resolve();
 

@@ -103,9 +103,21 @@ export function dockLine(items) {
   if (items.every((it) => it.kind === "consq")) {
     // rolled, not written: the strip's «Запиши наслідок» (the check is no longer what waits)
     if (n === 1 && items[0].status === "rolled") return "0 ОЗ · запиши наслідок";
-    return n === 1 ? "0 ОЗ · чекає перевірка наслідків" : `0 ОЗ · чекають ${n} ${few(n, "перевірка", "перевірки", "перевірок")} наслідків`;
+    if (n === 1) return "0 ОЗ · чекає перевірка наслідків";
+    return `0 ОЗ · ${few(n, "чекає", "чекають", "чекають")} ${n} ${few(n, "перевірка", "перевірки", "перевірок")} наслідків`;
   }
   return `Чекають на тебе: ${n}`;
+}
+
+/**
+ * The item the strip over the panel answers (the reviewer of task 2 / Fable 6): the newest one whose own check isn't the
+ * check the panel is on (an avoidance over «Отримання наслідків», the check owed over «Уникнення шкоди»), and how many more
+ * of its kind wait. `checkOf(item)` — its provider's check (applications/waiting.mjs). @returns {{it:object|null, more:number}}
+ */
+export function pickWait(list, panelType, checkOf = (x) => x.kind) {
+  const rest = (list ?? []).filter((x) => checkOf(x) !== panelType);
+  const it = rest[0] ?? null;
+  return { it, more: it ? rest.filter((x) => x.kind === it.kind).length - 1 : 0 };
 }
 
 /** The verdicts' names (logic.mjs VERDICTS) */

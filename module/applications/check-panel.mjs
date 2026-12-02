@@ -22,6 +22,7 @@ import { activeCover, isCoverText } from "../rules/cover.mjs";
 import { koRollFrom } from "../rules/battle-health.mjs";
 import { pendOf, answerPending, openRowOf } from "./pending-attack.mjs";
 import { waitingNow, providerOf } from "./waiting.mjs";
+import { pickWait } from "../rules/waiting.mjs";
 import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
 import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, koRollLast, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
@@ -399,10 +400,9 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (this.actor.pustTourDemo || game.user.isGM) return "";
     // the newest item this check isn't already answering (Fable 6: with two kinds, the strip and its buttons act on the
     // item drawn — an avoidance over «Отримання наслідків», the check owed over «Уникнення шкоди»)
-    const checkOf = (x) => providerOf(x)?.check ?? x.kind;
-    const list = waitingNow(this.actor.uuid).filter((x) => checkOf(x) !== R.type);
-    const it = list[0], p = providerOf(it);
-    const d = it && p?.bar ? p.bar(it, list.filter((x) => x.kind === it.kind).length - 1) : null;
+    const { it, more } = pickWait(waitingNow(this.actor.uuid), R.type, (x) => providerOf(x)?.check ?? x.kind);
+    const p = providerOf(it);
+    const d = it && p?.bar ? p.bar(it, more) : null;
     if (!d) return "";
     const btns = d.buttons.map((b) => `<button type="button" class="${b.main ? "btn rust pust-waits pust-waitbar-go" : "pust-waitbar-full"}" data-wait-act="${esc(b.act)}" data-wait-key="${esc(`${it.kind}:${it.key}`)}"${b.tip ? ` title="${esc(b.tip)}"` : ""}>${b.icon ? `<i class="fa-solid ${b.icon}"></i>` : ""}${esc(b.label)}</button>`).join("");
     return `<div class="pust-waitbar"><div class="pust-waitbar-hd"><span class="pust-waitbar-lbl">Увага</span>${esc(d.head)}</div>`
@@ -1368,7 +1368,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       this.#save(L);
       // the check owed for a fall to 0 HP keeps its roll on the character (Fable 3: and the verdict an aspect gives it), so
       // F5 or another window writes the same result; written in this same action
-      if (!this.actor.pustTourDemo) koRollFrom(st, R.last);
+      if (!this.actor.pustTourDemo) koRollFrom(st, R.last, { fresh: !!R.last && R.last.time !== t0 });
       const dmgChoice = R.last?.dmg ? L.dmgChoices(compute(st)).find((x) => x.key === R.last.dmg.key) : null;
       const dmgType = weaponDmgType(dmgChoice);
       const dmgFx = dmgChoice ? damageEffects(L.weaponTraits(dmgChoice, attackMode(R.last.skillName, R.last.attr), compute(st)), dmgChoice, termTypes(dmgChoice, R.last.dmg.p, dmgType)) : [];
