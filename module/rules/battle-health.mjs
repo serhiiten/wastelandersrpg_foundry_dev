@@ -147,10 +147,10 @@ const objOf = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null
  * with `whole` — the sheet writes with recursive:false — else partial), `src` the stored system before it.
  * - one more check owed, `ko.need = {n, at, scene}` (not for the doomed: answer 5 — А); `scene` is the absolute scene number
  *   before the update (Fable 9: a super-stimpak drops it at the scene's end, in the same write that counts the scene);
- * - one more Fate token (answer 2 — Б), `chem.koFate` so the sheet's button stays off, `engine.fdCur` the number itself.
- * The base of every number is what this write would leave: the sheet's snapshot for a whole write, the stored one otherwise
- * (Fable 1: an absolute number, so two writes from one base give +1, not +2).
- * @returns {{patch:object, fate:{was:number, now:number}, need:boolean}|null} the patch to merge into `next` (nested only)
+ * - one more Fate token DUE, `ko.fate` (answer 2 — Б), and `chem.koFate` so the sheet's button stays off. The token itself is
+ *   not written here: a count written from the faller's older number undid a token the player had spent a moment before
+ *   (live, 2026-12-02); one window gives it from the character's own queue (applications/battle-health.mjs koFateGive).
+ * @returns {{patch:object, need:boolean}|null} the patch to merge into `next` (nested only, never a dotted key)
  */
 export function koFallPatch(next, src, { now = Date.now(), whole = false } = {}) {
   const hp1 = next?.hp?.value;
@@ -160,17 +160,28 @@ export function koFallPatch(next, src, { now = Date.now(), whole = false } = {})
   const extra = objOf(base?.engine?.extra) ?? objOf(src?.engine?.extra) ?? {};
   const ko = { ...(objOf(extra.ko) ?? {}) };
   const need = !ko.doomed;
-  if (need) {
-    const n = int(objOf(ko.need)?.n);
-    ko.need = { n: n + 1, at: int(now), scene: int(objOf(src?.chem)?.sceneAbs) };
-  }
-  const was = int(base?.fate?.value ?? src?.fate?.value);
-  const patch = {
-    fate: { value: was + 1 },
-    chem: { koFate: true },
-    engine: { fdCur: String(was + 1), ...(need ? { extra: { ko } } : {}) },
-  };
-  return { patch, fate: { was, now: was + 1 }, need };
+  if (need) ko.need = { n: int(objOf(ko.need)?.n) + 1, at: int(now), scene: int(objOf(src?.chem)?.sceneAbs) };
+  ko.fate = int(ko.fate) + 1;
+  return { patch: { chem: { koFate: true }, engine: { extra: { ko } } }, need };
+}
+
+/** The Fate tokens due for falls, taken off the state (the giver adds them to the count). Mutates `st`. @returns {number} */
+export function koFateTake(st) {
+  const ko = objOf(st?.ko), n = int(ko?.fate);
+  if (!ko || n <= 0) return 0;
+  delete ko.fate;
+  if (!Object.keys(ko).length) delete st.ko;
+  return n;
+}
+
+/**
+ * Who gives the token due (one window in the world): the first active player who owns the character (by id), whose own
+ * spending goes through the same queue, else the first active GM. Pure. @param {{id, active, isGM, owner}[]} users
+ */
+export function koGiver(users) {
+  const byId = (a, b) => String(a.id).localeCompare(String(b.id));
+  const on = (users ?? []).filter((u) => u.active).sort(byId);
+  return (on.find((u) => !u.isGM && u.owner) ?? on.find((u) => u.isGM))?.id ?? null;
 }
 
 /** The checks owed and the roll waiting to be written: `{n, at, scene, roll}` or null */

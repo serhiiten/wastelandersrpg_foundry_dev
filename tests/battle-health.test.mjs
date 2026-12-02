@@ -246,25 +246,34 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   const src = (hp, fate = 3, ko = undefined, scene = 7) => ({ hp: { value: hp }, fate: { value: fate }, chem: { sceneAbs: scene, koFate: false }, engine: { fdCur: "", extra: { medDay: { day: 1, n: 1 }, ...(ko ? { ko } : {}) } } });
   // a partial write (the GM's damage): the base is the stored system; nested only, the rest of engine.extra untouched by the patch
   let r = H.koFallPatch({ hp: { value: 0 } }, src(5), { now: 1000 });
-  eq(r.patch, { fate: { value: 4 }, chem: { koFate: true }, engine: { fdCur: "4", extra: { ko: { need: { n: 1, at: 1000, scene: 7 } } } } }, "koFallPatch: partial, one check and one token");
-  eq(r.fate, { was: 3, now: 4 }, "koFallPatch: the token's card numbers");
+  eq(r.patch, { chem: { koFate: true }, engine: { extra: { ko: { need: { n: 1, at: 1000, scene: 7 }, fate: 1 } } } }, "koFallPatch: partial, one check owed, one token due");
+  ok(!("fate" in r.patch), "koFallPatch: the token count itself is not written by the faller (the race found live)");
   ok(!Object.keys(r.patch).some((k) => k.includes(".")), "koFallPatch: no dotted key (Fable 1)");
   // a whole write (the sheet, recursive:false): the base is the snapshot in the write itself
   const whole = { ...src(-2, 5, { roll: { v: 1, at: 9 } }), chem: { sceneAbs: 8 } };
   r = H.koFallPatch(whole, src(4, 2, undefined, 7), { now: 2000, whole: true });
-  eq(r.patch.fate.value, 6, "koFallPatch: whole — the snapshot's tokens + 1");
-  eq(r.patch.engine.extra.ko, { roll: { v: 1, at: 9 }, need: { n: 1, at: 2000, scene: 7 } }, "koFallPatch: whole — the snapshot's ko kept; the scene before the write (Fable 9)");
+  eq(r.patch.engine.extra.ko, { roll: { v: 1, at: 9 }, need: { n: 1, at: 2000, scene: 7 }, fate: 1 }, "koFallPatch: whole — the snapshot's ko kept; the scene before the write (Fable 9)");
   // no fall
   ok(H.koFallPatch({ hp: { value: 0 } }, src(0)) === null, "koFallPatch: 0 → 0 is no fall (a second write, F5, another window)");
   ok(H.koFallPatch({ hp: { value: -3 } }, src(-1)) === null, "koFallPatch: below 0 again is no fall");
   ok(H.koFallPatch({ fate: { value: 1 } }, src(5)) === null, "koFallPatch: no HP in the write");
   ok(H.koFallPatch({ hp: { value: 2 } }, src(5)) === null, "koFallPatch: hurt, still up");
-  // a second fall before the roll (wiki «Друге дихання»: the check again) — two owed, a second token
-  r = H.koFallPatch({ hp: { value: 0 } }, src(5, 4, { need: { n: 1, at: 10, scene: 6 } }), { now: 3000 });
-  eq([r.patch.engine.extra.ko.need.n, r.patch.fate.value], [2, 5], "koFallPatch: a second fall owes two, a second token");
+  // a second fall before the roll (wiki «Друге дихання»: the check again) — two owed, two tokens due if not yet given
+  r = H.koFallPatch({ hp: { value: 0 } }, src(5, 4, { need: { n: 1, at: 10, scene: 6 }, fate: 1 }), { now: 3000 });
+  eq([r.patch.engine.extra.ko.need.n, r.patch.engine.extra.ko.fate], [2, 2], "koFallPatch: a second fall owes two, a second token due");
   // the doomed: the token, no check (answer 5 — А)
   r = H.koFallPatch({ hp: { value: 0 } }, src(1, 0, { doomed: true }), { now: 4000 });
-  eq([r.need, r.patch.fate.value, "extra" in r.patch.engine], [false, 1, false], "koFallPatch: the doomed gets the token, owes no check");
+  eq([r.need, r.patch.engine.extra.ko], [false, { doomed: true, fate: 1 }], "koFallPatch: the doomed gets the token, owes no check");
+  // the giver takes the tokens due off the state
+  const g = { ko: { need: { n: 1, at: 1, scene: 1 }, fate: 2 } };
+  eq([H.koFateTake(g), g.ko], [2, { need: { n: 1, at: 1, scene: 1 } }], "koFateTake: the tokens due, the check stays");
+  const g2 = { ko: { fate: 1 } };
+  eq([H.koFateTake(g2), "ko" in g2, H.koFateTake(g2)], [1, false, 0], "koFateTake: an empty ko goes; nothing twice");
+  // who gives: the first active player owning it, else the first active GM
+  const U = (id, active, isGM, owner) => ({ id, active, isGM, owner });
+  eq(H.koGiver([U("b", true, true, true), U("p2", true, false, true), U("p1", true, false, true)]), "p1", "koGiver: the first active owning player");
+  eq(H.koGiver([U("g2", true, true, true), U("g1", true, true, true), U("p1", false, false, true), U("x", true, false, false)]), "g1", "koGiver: no player here — the first active GM");
+  eq(H.koGiver([U("p1", false, false, true)]), null, "koGiver: nobody active");
 }
 {
   // koOwed / koDone / koClear / koRollFrom

@@ -8,15 +8,15 @@
  * The pure rules: module/rules/battle-health.mjs. Who writes: the user what they own, the active GM the rest (one queue
  * a document on the GM's side, so two players never spend one invoke twice).
  */
-import { activeGmHere } from "../helpers/main-window.mjs";
+import { activeGmHere, isMainWindow } from "../helpers/main-window.mjs";
 import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { compute, drugOf } from "../rules/core.mjs";
 import { chatType } from "../rules/battle.mjs";
-import { consqPlan, writeConsq, answerConsq, koOwed, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
+import { consqPlan, writeConsq, answerConsq, koOwed, koFateTake, koGiver, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
 import { waitDice } from "../helpers/dice-rolls.mjs";
 import { isCoverText } from "../rules/cover.mjs";
-import { postSupIfChanged, supSnap } from "./fate-card.mjs";
+import { postSupIfChanged, supSnap, fdOf, noteKoFate, postFateChange } from "./fate-card.mjs";
 import { readState, runAction } from "./character-actions.mjs";
 import { applyDamage, applyHeal } from "./apply-damage.mjs";
 import { postChat } from "./chat.mjs";
@@ -212,6 +212,38 @@ export function koRollLast(actor) {
   try { o = koOwed(readState(actor).ko); } catch (_) { return null; }
   return o?.roll ? { type: "consq", verdict: o.roll.v, time: o.roll.at, fromKo: true } : null;
 }
+
+/* ---------- the Fate token of a fall to 0 HP (author, 2026-12-02, answer 2 — Б) ---------- */
+
+/**
+ * The fall marks the token due (`ko.fate`, documents/actor.mjs); one window gives it — the first active player owning the
+ * character, else the first active GM (koGiver), its main window — through the character's own queue (runAction), after
+ * whatever that window was doing with the tokens. Live 2026-12-02: a count written by the GM's damage from his older number
+ * undid the token the player had spent a moment before; spending and giving in one queue cannot. A window that loads with
+ * a token still due gives it then. Its card «… отримує жетон Долі за падіння до 0 ОЗ»; a sheet's or panel's own card for a
+ * changed count is held back by `noteKoFate`.
+ */
+const GIVING = new Set();
+export async function koFateGive(actor) {
+  if (actor?.type !== "character" || !(int(actor.system?.engine?.extra?.ko?.fate) > 0) || GIVING.has(actor.id)) return;
+  const users = game.users.map((u) => ({ id: u.id, active: u.active, isGM: u.isGM, owner: actor.testUserPermission(u, "OWNER") }));
+  if (koGiver(users) !== game.user.id || !isMainWindow()) return;
+  GIVING.add(actor.id);
+  try {
+    let was = null, now = null;
+    await runAction(actor, (st) => {
+      const n = koFateTake(st);
+      if (!n) return;
+      was = fdOf(st, compute(st)); now = was + n;
+      st.fdCur = String(now);
+      noteKoFate(actor.id, n);
+    }, { quiet: true });
+    if (was != null) await postFateChange(actor, was, now, { why: "за падіння до 0 ОЗ" });
+  } catch (err) { console.warn("Пустельники | жетон Долі за 0 ОЗ", err); }
+  finally { GIVING.delete(actor.id); }
+}
+Hooks.on("updateActor", (a) => { if (a?.type === "character") koFateGive(a); });
+Hooks.on("userConnected", () => { for (const a of game.actors) koFateGive(a); }); // the giver left: another one takes it
 
 /* ---------- «Чекаю на тебе»: the check owed for a fall to 0 HP (author, 2026-12-02) ---------- */
 
@@ -487,6 +519,7 @@ export async function medPress(actor, last, kind, { slot = "", name = "", pay = 
 /* ======================== the GM's socket ======================== */
 
 export function readyBattleHealth() {
+  for (const a of game.actors) koFateGive(a); // a token still due when this window loads
   game.socket.on(SOCKET(), async (msg) => {
     if (!activeGmHere()) return;
     if (msg?.op === "spendInvoke") await answerGM(msg, () => spendHere(msg));

@@ -27,10 +27,10 @@ export function fateNow(actor) {
 }
 
 /**
- * The token for a fall to 0 HP (author, 2026-12-02, answer 2 — Б) is written and announced by the actor's update itself
- * (documents/actor.mjs). An action of the sheet or the panel that brought the fall posts its own card for a changed count
- * too (Fable-2, blocking): the update notes the +1 here, in the writing window, and `postFateIfChanged` takes it, so the
- * card is one. `fateSnap` at the start of an action wipes a note left by a write that had no action around it.
+ * The token for a fall to 0 HP (author, 2026-12-02, answer 2 — Б) is given and announced by one window
+ * (applications/battle-health.mjs koFateGive). An action of the sheet or the panel around it would post its own card for
+ * the changed count too (Fable-2, blocking): the giver notes the +1 here and `postFateIfChanged` takes it, so the card is
+ * one. `fateSnap` at the start of an action wipes a note left with no action around it.
  */
 const KO_NOTED = new Map();
 export const noteKoFate = (actorId, n = 1) => KO_NOTED.set(actorId, (KO_NOTED.get(actorId) ?? 0) + n);
