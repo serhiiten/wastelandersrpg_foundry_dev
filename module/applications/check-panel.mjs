@@ -19,11 +19,12 @@ import { keepTargets, presetKey, presetOfWeapon, routeOf, unfinished } from "../
 import { clampShare, effectTargetIdle, evenSplit, splitBlock, splitLeft } from "../rules/damage-split.mjs";
 import { offer as fxOffer, effectOf, effectText, toggle as fxToggle, keep as fxKeep, hitFx } from "../rules/attack-effects.mjs";
 import { activeCover, isCoverText } from "../rules/cover.mjs";
+import { koRollFrom } from "../rules/battle-health.mjs";
 import { pendOf, answerPending, openRowOf } from "./pending-attack.mjs";
 import { waitingNow, providerOf } from "./waiting.mjs";
 import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
-import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
+import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, koRollLast, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
 import { checkFlag } from "../rules/gm-move-alert.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { reconcileAutoXp, xpAutoGiven } from "../rules/session-xp.mjs";
@@ -315,8 +316,10 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   dropPend() { this.#pend = null; this.#sent = null; }
   /** The panel shows this waiting item: «Уникнення шкоди» bound to its row (the dock's button closes it then, R1) */
   shows(it) {
-    if (!it?.msg) return false;
     const { L } = evaluate(this.actor);
+    // a check owed for a fall to 0 HP: the panel of its character on «Отримання наслідків» (Fable 6: no `msg`)
+    if (it?.kind === "consq") return it.actor === this.actor.uuid && this.#load(L).type === "consq";
+    if (!it?.msg) return false;
     return this.#load(L).type === "dodge" && this.#pend?.msg === it.msg && this.#pend?.row === it.row;
   }
   get pendMsgId() { return this.#pend?.msg ?? null; }
@@ -393,14 +396,17 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
    */
   #waitBar(R) {
     // the GM never: the strip speaks to the player («Атака по тобі»), the GM has the card and «Битва»'s chip (dispatcher, 2026-12-02)
-    if (R.type === "dodge" || this.actor.pustTourDemo || game.user.isGM) return "";
-    const list = waitingNow(this.actor.uuid);
+    if (this.actor.pustTourDemo || game.user.isGM) return "";
+    // the newest item this check isn't already answering (Fable 6: with two kinds, the strip and its buttons act on the
+    // item drawn — an avoidance over «Отримання наслідків», the check owed over «Уникнення шкоди»)
+    const checkOf = (x) => providerOf(x)?.check ?? x.kind;
+    const list = waitingNow(this.actor.uuid).filter((x) => checkOf(x) !== R.type);
     const it = list[0], p = providerOf(it);
-    const d = it && p?.bar ? p.bar(it, list.length - 1) : null;
+    const d = it && p?.bar ? p.bar(it, list.filter((x) => x.kind === it.kind).length - 1) : null;
     if (!d) return "";
     const btns = d.buttons.map((b) => `<button type="button" class="${b.main ? "btn rust pust-waits pust-waitbar-go" : "pust-waitbar-full"}" data-wait-act="${esc(b.act)}" data-wait-key="${esc(`${it.kind}:${it.key}`)}"${b.tip ? ` title="${esc(b.tip)}"` : ""}>${b.icon ? `<i class="fa-solid ${b.icon}"></i>` : ""}${esc(b.label)}</button>`).join("");
     return `<div class="pust-waitbar"><div class="pust-waitbar-hd"><span class="pust-waitbar-lbl">Увага</span>${esc(d.head)}</div>`
-      + `<div class="pust-waitbar-bd"><div class="pust-waitbar-who">${esc(d.who)}: <b>${esc(d.n)}</b> ${esc(d.unit)}</div>`
+      + `<div class="pust-waitbar-bd"><div class="pust-waitbar-who">${d.text != null ? esc(d.text) : `${esc(d.who)}: <b>${esc(d.n)}</b> ${esc(d.unit)}`}</div>`
       + (d.note ? `<div class="pust-waitbar-note">${esc(d.note)}</div>` : "")
       + `<div class="pust-waitbar-btns">${btns}</div>`
       + (d.moreText ? `<div class="pust-waitbar-more">${esc(d.moreText)}</div>` : "") + `</div></div>`;
@@ -632,6 +638,10 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   async #healthBlocks(html, L) {
     const last = L.R.last;
     this.#near = [];
+    // «Отримання наслідків» rolled for a fall to 0 HP, not written, and this panel has no roll of its own for it (F5, another
+    // window): the block «Записати наслідок» from the roll kept on the character (Fable 12), over the panel
+    const kept = this.#koLast(L);
+    if (kept) return `${consqHtml(consqOffer(this.actor, kept), "")}${html}`;
     if (!last) return html;
     if (!this.actor.pustTourDemo) {
       try { this.#near = await nearbyFor(this.actor); } catch (e) { console.warn(e); }
@@ -665,10 +675,19 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     return html;
   }
 
+  /** The kept roll of the check owed (koRollLast) while the panel is on it and its own last roll isn't that one */
+  #koLast(L) {
+    const R = L.R;
+    if (R.type !== "consq" || this.actor.pustTourDemo) return null;
+    const kept = koRollLast(this.actor);
+    if (!kept) return null;
+    return R.last?.type === "consq" && R.last.time === kept.time ? null : kept;
+  }
   /** A press in those blocks */
   async #healthPress(el) {
     const { L } = evaluate(this.actor);
-    const last = this.#load(L).last;
+    const own = this.#load(L).last;
+    const last = this.#koLast(L) ?? own;
     const uuid = this.actor.uuid;
     if (!last || hxDone(uuid, last) || HX_BUSY.has(uuid)) return;
     const kind = el.dataset.hx;
@@ -923,7 +942,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   #goKey() {
     // the strip over another check (2026-12-02): a new waiting attack, or its roll, comes into view as well
     const wb = this.element?.querySelector(".pust-waitbar .pust-waitbar-go");
-    if (wb) { const it = waitingNow(this.actor.uuid)[0]; return it ? `w|${it.kind}|${it.key}|${wb.dataset.waitAct}` : null; }
+    if (wb) return `w|${wb.dataset.waitKey}|${wb.dataset.waitAct}`; // the item the strip was drawn for
     const go = this.element?.querySelector(".pust-pendbar :is([data-pend-apply], [data-pend-send])");
     return go ? `${this.#pend?.msg}|${this.#pend?.row}|${go.matches("[data-pend-apply]") ? "a" : "s"}` : null;
   }
@@ -1347,6 +1366,9 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         }
       }
       this.#save(L);
+      // the check owed for a fall to 0 HP keeps its roll on the character (Fable 3: and the verdict an aspect gives it), so
+      // F5 or another window writes the same result; written in this same action
+      if (!this.actor.pustTourDemo) koRollFrom(st, R.last);
       const dmgChoice = R.last?.dmg ? L.dmgChoices(compute(st)).find((x) => x.key === R.last.dmg.key) : null;
       const dmgType = weaponDmgType(dmgChoice);
       const dmgFx = dmgChoice ? damageEffects(L.weaponTraits(dmgChoice, attackMode(R.last.skillName, R.last.attr), compute(st)), dmgChoice, termTypes(dmgChoice, R.last.dmg.p, dmgType)) : [];

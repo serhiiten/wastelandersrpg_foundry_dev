@@ -269,7 +269,7 @@ export async function replaceCharacter(actor, st) {
   const system = foundry.utils.mergeObject(actor.system.toObject(), data.system, { inplace: false });
   for (const k of REPLACE_WHOLE) system[k] = data.system[k] ?? (Array.isArray(system[k]) ? [] : {});
   // the data first: if Foundry refuses it, the character keeps everything (its items used to go before the write)
-  await actor.update({ name: data.name || actor.name, ...(img ? { img, "prototypeToken.texture.src": img } : {}), system }, { recursive: false });
+  await actor.update({ name: data.name || actor.name, ...(img ? { img, "prototypeToken.texture.src": img } : {}), system }, { recursive: false, pustNoKo: true }); // an import is no fall to 0 HP (plan 2026-12-02-zero-hp-consequences)
   if (old.length) await actor.deleteEmbeddedDocuments("Item", old);
   await createItems(actor, items);
 }

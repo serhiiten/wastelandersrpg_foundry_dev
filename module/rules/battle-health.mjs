@@ -91,7 +91,14 @@ export function sceneEndHealth(st, L, d) {
   else if (ko?.wake) {
     if (int(L.curHp(d)) <= 0) { st.hpCur = "1"; lines.push("Опритомнює з 1 ОЗ."); }
   }
-  if (ko) delete st.ko;
+  // the check owed for a fall to 0 HP outlives the scene (author, 2026-12-02, answer 1 — А): the card names it; the marks of
+  // A6 go, and `ko` itself only when nothing is left in it (Fable 11: the HTML copy deletes it whole; same on inputs without
+  // `need` / `roll` — tests/battle-health-html.test.mjs)
+  if (ko) {
+    if (int(ko.need?.n) > 0) lines.push(KO_OWED_LINE);
+    delete ko.wake; delete ko.doomed;
+    if (!Object.keys(ko).length) delete st.ko;
+  }
   if (lines.length) { const c = L.chem(); c.last = `${String(c.last || "").trim()} ${lines.join(" ")}`.trim(); }
   return lines;
 }
@@ -124,6 +131,86 @@ export function writeConsq(st, plan, name) {
   st.consT = { ...(st.consT || {}), [plan.k]: false };
   if (st.consAt?.[plan.k]) { st.consAt = { ...st.consAt }; delete st.consAt[plan.k]; } // a new consequence: no clock of the old one
   return { ok: true, msg: `${SLOT_NAME[plan.k][0].toUpperCase()}${SLOT_NAME[plan.k].slice(1)} наслідок «${t}» записано.` };
+}
+
+/* ---------------- «Чекаю на тебе»: the check owed for a fall to 0 HP ---------------- */
+// plan docs/plans/2026-12-02-zero-hp-consequences-plan.md (author's answers and Fable's two verdicts, 2026-12-02)
+
+/** The scene's end card: a character still owes «Отримання наслідків» (its own row names it) */
+export const KO_OWED_LINE = "Ще не кинуто «Отримання наслідків».";
+
+const objOf = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : null);
+
+/**
+ * A character's update brings its HP from above 0 to 0 or below (wiki «Очки здоров'я, наслідки, смерть»: the player gets a
+ * Fate token and owes a ВТР check; «Друге дихання»: a new fall, a new check). Pure: `next` is the update's `system` (whole
+ * with `whole` — the sheet writes with recursive:false — else partial), `src` the stored system before it.
+ * - one more check owed, `ko.need = {n, at, scene}` (not for the doomed: answer 5 — А); `scene` is the absolute scene number
+ *   before the update (Fable 9: a super-stimpak drops it at the scene's end, in the same write that counts the scene);
+ * - one more Fate token (answer 2 — Б), `chem.koFate` so the sheet's button stays off, `engine.fdCur` the number itself.
+ * The base of every number is what this write would leave: the sheet's snapshot for a whole write, the stored one otherwise
+ * (Fable 1: an absolute number, so two writes from one base give +1, not +2).
+ * @returns {{patch:object, fate:{was:number, now:number}, need:boolean}|null} the patch to merge into `next` (nested only)
+ */
+export function koFallPatch(next, src, { now = Date.now(), whole = false } = {}) {
+  const hp1 = next?.hp?.value;
+  if (hp1 === undefined || hp1 === null || hp1 === "") return null;
+  if (!(int(src?.hp?.value) > 0 && int(hp1) <= 0)) return null;
+  const base = whole ? next : src;
+  const extra = objOf(base?.engine?.extra) ?? objOf(src?.engine?.extra) ?? {};
+  const ko = { ...(objOf(extra.ko) ?? {}) };
+  const need = !ko.doomed;
+  if (need) {
+    const n = int(objOf(ko.need)?.n);
+    ko.need = { n: n + 1, at: int(now), scene: int(objOf(src?.chem)?.sceneAbs) };
+  }
+  const was = int(base?.fate?.value ?? src?.fate?.value);
+  const patch = {
+    fate: { value: was + 1 },
+    chem: { koFate: true },
+    engine: { fdCur: String(was + 1), ...(need ? { extra: { ko } } : {}) },
+  };
+  return { patch, fate: { was, now: was + 1 }, need };
+}
+
+/** The checks owed and the roll waiting to be written: `{n, at, scene, roll}` or null */
+export function koOwed(ko) {
+  const k = objOf(ko), n = int(objOf(k?.need)?.n);
+  if (n <= 0) return null;
+  const r = objOf(k.roll);
+  return { n, at: int(k.need.at), scene: int(k.need.scene), roll: r ? { v: int(r.v), at: int(r.at) } : null };
+}
+
+/** One owed check answered: n − 1, `need` gone at 0, the roll gone; `ko` itself when empty. Mutates `st`. */
+export function koDone(st) {
+  const ko = objOf(st?.ko);
+  if (!ko) return;
+  const n = int(objOf(ko.need)?.n) - 1;
+  if (n > 0) ko.need = { ...ko.need, n }; else delete ko.need;
+  delete ko.roll;
+  if (!Object.keys(ko).length) delete st.ko;
+}
+
+/** The GM's «Без наслідків»: nothing is owed any more (the Fate token stays: answer — А). Mutates `st`. */
+export function koClear(st) {
+  const ko = objOf(st?.ko);
+  if (!ko) return;
+  delete ko.need; delete ko.roll;
+  if (!Object.keys(ko).length) delete st.ko;
+}
+
+/**
+ * The roll of «Отримання наслідків» follows the owed check (Fable 3: one source of the verdict for the block and the write):
+ * `last` a consq roll made after the fall → `ko.roll = {v, at}`, and its verdict again after an aspect. Mutates `st`.
+ * @returns {boolean} changed
+ */
+export function koRollFrom(st, last) {
+  const o = koOwed(st?.ko);
+  if (!o || last?.type !== "consq" || int(last.time) < o.at) return false;
+  const v = int(last.verdict), at = int(last.time);
+  if (o.roll && o.roll.v === v && o.roll.at === at) return false;
+  st.ko = { ...st.ko, roll: { v, at } };
+  return true;
 }
 
 /* ---------------- A7 ---------------- */

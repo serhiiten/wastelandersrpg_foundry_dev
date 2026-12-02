@@ -107,6 +107,7 @@ export class WastelandersCharacterSheetV2 extends HandlebarsApplicationMixin(Act
         .map((i) => ({ id: i.id, n: i.name, recipe: i.system.recipe, desc: recipeToDef(i.system.recipe).d })).sort((a, b) => a.n.localeCompare(b.n, "uk")),
     };
     context.v = buildView(st, d, L, { ...this.ui, ...world });
+    context.isGM = game.user.isGM; // «Без наслідків» in the «0 ОЗ» row (plan 2026-12-02-zero-hp-consequences)
     // a state's armour (the acid's «−2 до фізичної броні» till the end of the scene; author, 2026-11-20): the number the hits meet
     const sa = stateArmor(statesOf(this.document));
     if (sa) { context.v.armor = Math.max(0, context.v.armor + sa); context.v.armorState = `Стан «−2 до фізичної броні»: до кінця сцени броня менша на ${-sa}.`; }

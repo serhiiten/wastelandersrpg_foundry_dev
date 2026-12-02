@@ -102,7 +102,7 @@
       <div class="pust-qi pust-qroll">
         <button type="button" class="pust-check-btn" data-action="checkPanel"><i class="fa-solid fa-dice-d20"></i> Зробити перевірку</button>
       </div>
-      {{#if v.chem.ko}}<div class="pust-qko">{{> pustKo v=v short=true}}</div>{{/if}}
+      {{#if (or v.chem.ko v.ko.need)}}<div class="pust-qko">{{> pustKo v=v short=true isGM=isGM}}</div>{{/if}}
       <div class="pust-qgrp q-goods">
         {{#if v.supLamps}}
         <div class="pust-qi"><span title="Припаси: абстрактне «усе, що лежить у кишенях і рюкзаку». Одиницю витрачають, щоб дістати звичайну річ (мотузку, їжу й воду на день, відмички, аптечку, боєприпаси тощо) або для відпочинку. У поселенні 3 одиниці коштують 1 кришку."><i class="fa-solid fa-backpack pust-qic" aria-hidden="true"></i>Припаси</span><div class="pust-qlamps">
@@ -519,8 +519,8 @@
             <input type="text" placeholder="Нова залежність (речовина)" data-ui="chemNew">
             <button type="button" data-action="addictionAdd">Додати залежність</button>
           </div>
-          {{#if v.chem.ko}}
-          {{> pustKo v=v}}
+          {{#if (or v.chem.ko v.ko.need)}}
+          {{> pustKo v=v isGM=isGM}}
           {{/if}}
         </section>
     </div>

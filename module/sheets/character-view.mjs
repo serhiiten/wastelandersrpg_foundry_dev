@@ -434,7 +434,9 @@ export function buildView(st, d, L, ui = {}) {
     imps, xp: st.xp || 0, xpSpent: d.xpSpent, xpLeft: d.xpLeft, modelBonus: st.exp,
     hasModel: d.has("Експериментальна модель"),
     // «Отримання наслідків» (A6): doomed, or back with 1 HP at the scene's end
-    ko: { doomed: !!st.ko?.doomed, wake: !st.ko?.doomed && !!st.ko?.wake },
+    // the check owed for a fall to 0 HP (plan 2026-12-02-zero-hp-consequences): «Перевірка отримання наслідку» glows, and the
+    // «0 ОЗ» row stays while it is owed though the HP are back above 0 (Fable 5: «Друге дихання», a GM's fix)
+    ko: { doomed: !!st.ko?.doomed, wake: !st.ko?.doomed && !!st.ko?.wake, need: (parseInt(st.ko?.need?.n, 10) || 0) > 0 },
     hp: L.curHp(d), hpMax, hpRed: d.hpRed, fd, fdMax: d.fd, hpBar: hpBar(L.curHp(d), hpMax),
     armor: d.armorTotal + L.chemArmor(), psi: d.psiTotal + L.chemPsi(),
     cons, buy, sit, quickAspects, defenses, restBlock,

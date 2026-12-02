@@ -13,13 +13,15 @@ import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { compute, drugOf } from "../rules/core.mjs";
 import { chatType } from "../rules/battle.mjs";
-import { consqPlan, writeConsq, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
+import { consqPlan, writeConsq, koDone, koOwed, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
 import { waitDice } from "../helpers/dice-rolls.mjs";
 import { isCoverText } from "../rules/cover.mjs";
 import { postSupIfChanged, supSnap } from "./fate-card.mjs";
 import { readState, runAction } from "./character-actions.mjs";
 import { applyDamage, applyHeal } from "./apply-damage.mjs";
 import { postChat } from "./chat.mjs";
+import { registerWaitProvider } from "./waiting.mjs";
+import { consqWaits, consqBar } from "../rules/waiting.mjs";
 
 const SOCKET = () => `system.${game.system.id}`;
 const sys = () => game.system.id;
@@ -193,12 +195,58 @@ export async function consqWrite(actor, last, kind, name) {
   const res = await runAction(actor, (st) => {
     const plan = consqPlan(last.verdict, st.cons, compute(st).medSlots);
     if ((kind === "wake") !== (plan.kind === "wake") || (kind === "doomed") !== (plan.kind === "doomed")) return { ok: false, msg: "Слоти наслідків змінилися: кинь перевірку ще раз." };
-    return writeConsq(st, plan, name);
+    // the check owed for a fall to 0 HP is answered here, in the same write (Fable 2: not in writeConsq, which «Медична
+    // допомога» calls too); rolled after the scene of the fall ended, 19+ wakes the character now (author, answer 1 — А)
+    const owed = koOwed(st.ko);
+    const late = !!owed && plan.kind === "wake" && int(st.chem?.sceneAbs) > owed.scene;
+    let out;
+    if (late) {
+      if (int(st.hpCur === "" ? 1 : st.hpCur) <= 0) st.hpCur = "1";
+      out = { ok: true, msg: "Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ." };
+    } else out = writeConsq(st, plan, name);
+    if (out.ok && owed) koDone(st);
+    return out;
   }, { quiet: true });
   if (!res?.ok) { notify.warn(res?.msg || "Наслідок не записано."); return ""; }
   await postChat({ speaker: ChatMessage.getSpeaker({ actor }), content: `<div class="pust-chat pust-hxcard"><h4><i class="fa-solid fa-heart-crack"></i> Отримання наслідків</h4><p>${esc(res.msg)}</p></div>` });
   return res.msg;
 }
+
+/**
+ * The roll of «Отримання наслідків» kept on the character (`ko.roll`, Fable 3) as the panel's `last` when the panel has none
+ * of its own for it (F5, another window): the block «Записати наслідок» is drawn and written from it. null when none waits.
+ */
+export function koRollLast(actor) {
+  let o = null;
+  try { o = koOwed(readState(actor).ko); } catch (_) { return null; }
+  return o?.roll ? { type: "consq", verdict: o.roll.v, time: o.roll.at, fromKo: true } : null;
+}
+
+/* ---------- «Чекаю на тебе»: the check owed for a fall to 0 HP (author, 2026-12-02) ---------- */
+
+/** Open «Зробити перевірку» on «Отримання наслідків» for the item's character; `roll` rolls it at once (the strip) */
+async function openConsq(it, roll = false) {
+  const actor = it?.actor ? await fromUuid(it.actor) : null;
+  if (!actor) return null;
+  const { openCheckPanel } = await import("./check-panel.mjs");
+  return openCheckPanel(actor, { type: "consq" }, { btn: null, roll });
+}
+
+// registered on load, before «ready» (the reviewer of task 1: a provider added after it would make its first look not the
+// baseline, and a wait already in the world would ring after F5); wastelanders.mjs imports this module statically
+registerWaitProvider({
+  id: "consq",
+  check: "consq",
+  hooks: ["updateActor"],
+  relevant: (a) => a?.type === "character", // Fable 10: a whole `system` comes as ForcedReplacement, no path to test
+  list: ({ owns }) => consqWaits(game.actors.filter((a) => a.type === "character" && a.hasPlayerOwner).map((a) => (
+    { uuid: a.uuid, id: a.id, name: a.name, ko: a.system?.engine?.extra?.ko ?? null })), owns),
+  // the dock's button: the panel on the check, nothing rolled; after the roll the same panel shows «Записати наслідок»
+  open: (it) => openConsq(it, false),
+  tip: (it) => (it.status === "rolled" ? "Відкрити «Отримання наслідків»: запиши наслідок." : "Відкрити «Отримання наслідків»."),
+  bar: (it) => consqBar(it),
+  act: (it, action) => (action === "roll" && it.status !== "rolled" ? openConsq(it, true) : action === "write" ? openConsq(it, false) : null),
+});
 
 /* ======================== A7: «Медична допомога», «Ремонт», «Лікування наслідків» ======================== */
 
