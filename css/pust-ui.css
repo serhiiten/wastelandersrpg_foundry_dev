@@ -993,7 +993,7 @@ body.pust-no-combat #token-hud [data-action="combat"] { display: none !important
 
 /* «Чекаю на тебе» over another check (author, 2026-12-02, mockup Б; check-panel.mjs #waitBar): the attack card's own row —
    the hazard line «Увага · Атака по тобі», who and how much, a full-width rust «Уникнути» glowing, «Повністю» */
-.pust-waitbar { flex: none; border: 1.5px solid #5e2a10; border-radius: 4px; overflow: hidden; background: #f6ecd0; }
+.pust-waitbar { flex: none; border: 1.5px solid #5e2a10; border-radius: 4px; overflow: hidden; background: #f6ecd0; color: #231b11; }
 .pust-waitbar-hd { display: flex; align-items: center; gap: 8px; padding: 6px 9px; color: #1e1b17; text-shadow: 0 1px 0 rgba(255,255,255,.35);
   background: repeating-linear-gradient(-45deg, #ffcf5a 0 10px, #e2ad3b 10px 20px);
   font: 800 13px/1.2 "Roboto Condensed", "PT Sans Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
