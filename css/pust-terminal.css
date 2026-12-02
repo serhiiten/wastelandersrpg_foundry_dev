@@ -442,6 +442,14 @@
    while something waits for the player a hazard line under them; the button grows to 66 px and glows (.pust-waits) */
 #pust-mapdock button.pust-md-check { flex-direction: column; justify-content: flex-start; gap: 0; padding: 0; overflow: hidden; }
 #pust-mapdock button.pust-md-check.is-waiting { height: 66px; }
+/* the glow over the button's own states (dispatcher, 2026-12-02): its brightness on hover / open rides inside the glow's filter,
+   and with «менше руху» the still glow outranks the states' own filter (they used to wipe it) */
+#pust-mapdock button.pust-md-check.pust-waits:hover:not(:disabled) { --pu-waits-pre: brightness(1.12); }
+#pust-mapdock button.pust-md-check.pust-waits.on { --pu-waits-pre: brightness(1.15); }
+@media (prefers-reduced-motion: reduce) {
+  #pust-mapdock button.pust-md-check.pust-waits, #pust-mapdock button.pust-md-check.pust-waits:is(:hover, .on):not(:disabled) {
+    filter: var(--pu-waits-pre,) drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
+}
 #pust-mapdock button.pust-md-check > .pust-md-chk-top { flex: 0 0 41px; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; box-sizing: border-box; }
 #pust-mapdock button.pust-md-check > .pust-md-chk-top > span { overflow: hidden; text-overflow: ellipsis; }
 #pust-mapdock button.pust-md-check .pust-md-chk-top > i { font-size: 18px; color: var(--pu-yellow); }

@@ -392,12 +392,13 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
    * button. The newest waiting item; «ще N» for the rest. On «Уникнення шкоди» the strip above (#pendBar) does it.
    */
   #waitBar(R) {
-    if (R.type === "dodge" || this.actor.pustTourDemo) return "";
+    // the GM never: the strip speaks to the player («Атака по тобі»), the GM has the card and «Битва»'s chip (dispatcher, 2026-12-02)
+    if (R.type === "dodge" || this.actor.pustTourDemo || game.user.isGM) return "";
     const list = waitingNow(this.actor.uuid);
     const it = list[0], p = providerOf(it);
     const d = it && p?.bar ? p.bar(it, list.length - 1) : null;
     if (!d) return "";
-    const btns = d.buttons.map((b) => `<button type="button" class="${b.main ? "btn rust pust-waits pust-waitbar-go" : "pust-waitbar-full"}" data-wait-act="${esc(b.act)}"${b.tip ? ` title="${esc(b.tip)}"` : ""}>${b.icon ? `<i class="fa-solid ${b.icon}"></i>` : ""}${esc(b.label)}</button>`).join("");
+    const btns = d.buttons.map((b) => `<button type="button" class="${b.main ? "btn rust pust-waits pust-waitbar-go" : "pust-waitbar-full"}" data-wait-act="${esc(b.act)}" data-wait-key="${esc(`${it.kind}:${it.key}`)}"${b.tip ? ` title="${esc(b.tip)}"` : ""}>${b.icon ? `<i class="fa-solid ${b.icon}"></i>` : ""}${esc(b.label)}</button>`).join("");
     return `<div class="pust-waitbar"><div class="pust-waitbar-hd"><span class="pust-waitbar-lbl">Увага</span>${esc(d.head)}</div>`
       + `<div class="pust-waitbar-bd"><div class="pust-waitbar-who">${esc(d.who)}: <b>${esc(d.n)}</b> ${esc(d.unit)}</div>`
       + (d.note ? `<div class="pust-waitbar-note">${esc(d.note)}</div>` : "")
@@ -1001,7 +1002,8 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       if (wa) {
         ev.preventDefault();
         if (wa.disabled) return;
-        const it = waitingNow(this.actor.uuid)[0];
+        // the attack the strip was drawn for, not whatever is newest at the click (dispatcher, 2026-12-02)
+        const it = waitingNow(this.actor.uuid).find((x) => `${x.kind}:${x.key}` === wa.dataset.waitKey);
         if (!it) return;
         wa.disabled = true;
         await providerOf(it)?.act?.(it, wa.dataset.waitAct);

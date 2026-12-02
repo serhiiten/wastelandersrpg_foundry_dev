@@ -503,6 +503,12 @@ export async function waitSeen(n, { player = false, timeout = 15000 } = {}) {
   return { ok: !problems.length, details: { problems, ...last } };
 }
 
+/** Step 7b (B): how many times this page played «waits.wav» (F5 in the middle of a wait must play none) */
+export async function waitSounds() {
+  const W = await mod("applications/waiting.mjs");
+  return W.waitSoundsPlayed();
+}
+
 /** Step 7b (B): the player answers «Повністю» (the full damage, no roll) */
 export async function waitTake(msgId, rowId) {
   const P = await mod("applications/pending-attack.mjs");

@@ -971,11 +971,12 @@ body.pust-no-combat #token-hud [data-action="combat"] { display: none !important
    (the attack card's «Уникнути», «Отримати…»), amber #f4d11a as the sheet's «Скасувати» and the dock's flash. A filter, not a
    box-shadow: the panel's rust buttons hold their shadow with !important, which an animation can't override. Still for
    those who turn motion off. */
-@keyframes pust-waits-glow { 0%, 100% { filter: drop-shadow(0 0 1px rgba(244,209,26,.5)) drop-shadow(0 0 3px rgba(244,209,26,.25)); }
-  50% { filter: drop-shadow(0 0 2px rgba(244,209,26,.95)) drop-shadow(0 0 9px rgba(244,209,26,.75)); } }
+/* --pu-waits-pre: a control's own filter (the dock's button: brightness on hover / open) kept under the glow (2026-12-02) */
+@keyframes pust-waits-glow { 0%, 100% { filter: var(--pu-waits-pre,) drop-shadow(0 0 1px rgba(244,209,26,.5)) drop-shadow(0 0 3px rgba(244,209,26,.25)); }
+  50% { filter: var(--pu-waits-pre,) drop-shadow(0 0 2px rgba(244,209,26,.95)) drop-shadow(0 0 9px rgba(244,209,26,.75)); } }
 .pust-waits { animation: pust-waits-glow 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .pust-waits { animation: none; filter: drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
+  .pust-waits { animation: none; filter: var(--pu-waits-pre,) drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
 }
 
 /* the same attack over «Зробити перевірку» on an avoidance (check-panel.mjs #pendBar) */

@@ -57,6 +57,10 @@ eq([d.changed, d.added.length, d.rose], [true, 0, []], "all answered: changed, s
 // the dock's words (mockup В)
 eq([dockLine([]), dockLine([it("a")]), dockLine([it("a"), it("b")]), dockLine([it("a"), it("c", "wait", "hp0")])],
   ["", "Атака по тобі · чекає уникнення", "Атаки по тобі · чекають 2", "Чекають на тебе: 2"], "dock line");
+// after the roll: the card's apply button by its name (10–14 on 6 → half 3; 9− → full 6)
+eq([w[1].deal, w[0].deal], ["Отримати половину: 3", ""], "deal: the rolled row's apply button, none before the roll");
+eq(dockLine([w[1]]), "Атака по тобі · Отримати половину: 3", "dock line after the roll");
+eq(dockLine([w[1], w[0]]), "Атаки по тобі · чекають 2", "two attacks, one rolled: the count");
 
 // the strip's data (mockup Б): «Повністю» only before the roll (Fable 8)
 eq(dodgeBar(w[0], 1), { head: "Атака по тобі · уникнення ВП", who: "Рейдер", dmg: 6, half: false, act: "dodge", full: true, attr: "ВП", more: 1 }, "strip, waiting");

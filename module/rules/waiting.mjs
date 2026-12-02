@@ -7,7 +7,7 @@
  * «dodge» — an enemy's attack waits for the avoidance (pending-attack.mjs); the next kind (a consequence at 0 HP) is one more
  * provider. `key` is unique within a kind; `at` orders the items, the newest first.
  */
-import { openRows, rowTotal, ATTR_SHORT } from "./dodge.mjs";
+import { openRows, rowTotal, rowDeal, ATTR_SHORT } from "./dodge.mjs";
 
 /**
  * The attacks waiting on the cards (open rows: wait or rolled) whose actor this user answers for.
@@ -23,6 +23,8 @@ export function dodgeWaits(cards, owns) {
         kind: "dodge", key: `${c.id}|${row}`, actor: r.actor, name: String(r.name ?? ""), at: Number(c.at) || 0,
         msg: c.id, row, attr: c.pend.attr ?? "VP", status: r.status, verdict: r.verdict ?? null,
         src: String(c.pend.srcName ?? ""), total: rowTotal(c.pend, r), half: !!c.pend.half,
+        // after the roll the card's own button, «Отримати половину: N» / «Отримати повну шкоду: N» (rowDeal)
+        deal: r.status === "rolled" ? rowDeal(c.pend, r).label : "",
       });
     }
   }
@@ -70,6 +72,8 @@ export function waitDiff(prev, items) {
 export function dockLine(items) {
   const n = items?.length ?? 0;
   if (!n) return "";
+  // one attack rolled: the card's apply button by its name (dispatcher, 2026-12-02: «чекає уникнення» was untrue then)
+  if (n === 1 && items[0].kind === "dodge" && items[0].deal) return `Атака по тобі · ${items[0].deal}`;
   if (items.every((it) => it.kind === "dodge")) return n === 1 ? "Атака по тобі · чекає уникнення" : `Атаки по тобі · чекають ${n}`;
   return `Чекають на тебе: ${n}`;
 }

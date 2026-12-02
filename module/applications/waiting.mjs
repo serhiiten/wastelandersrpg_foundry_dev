@@ -60,10 +60,14 @@ function recount() {
   if (d.rose.length && !gm) sound();
 }
 
+let played = 0;
+/** How many times this page played the sound (the seams test: F5 in the middle of a wait plays none) */
+export const waitSoundsPlayed = () => played;
+
 async function sound() {
   try {
     const { playEventSfx } = await import("../helpers/sfx.mjs");
-    await playEventSfx("waits");
+    if (await playEventSfx("waits")) played++;
   } catch (err) { console.warn("Пустельники | waiting sound", err); }
 }
 
