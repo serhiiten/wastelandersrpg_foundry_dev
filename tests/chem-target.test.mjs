@@ -96,6 +96,13 @@ t = pc("human");
 ok(!useCopyOn(t.s, t.L, { n: "Бустер" }) , "booster with no attribute: refused");
 t = pc("human", [], { hpCur: "" });
 ok(!useCopyOn(t.s, t.L, { n: "Стимпак" }), "full HP: the engine refuses the stimpak");
+// Гідра on a character (author, 2026-12-02): the target's slot chosen by the app layer travels as row.cons
+t = pc("human");
+t.s.cons = { l: "", m: "вивих", m2: "", h: "опік" }; t.s.consT = { l: false, m: false, m2: false, h: false };
+ok(!useCopyOn(t.s, t.L, { n: "Гідра" }) && t.msgs.at(-1) === "Обери в рядку, який наслідок лікує Гідра.", "hydra, two untreated, no slot: refused");
+ok(useCopyOn(t.s, t.L, { n: "Гідра", cons: "h" }) && t.s.consAt?.h?.fast && !t.s.consT.m && t.s.other.length === 0, "hydra: the target's chosen slot healed, no row left behind");
+t = pc("human");
+ok(useCopyOn(t.s, t.L, { n: "Гідра" }) && /Немає наслідку, який могла б вилікувати Гідра/.test(t.s.chem.last), "hydra, nothing to heal: the dose still lands");
 
 // «На ціль» reads the hidden tag «Неживий» (author, 2026-11-20): every compendium enemy, the old guess (a machine word in the
 // name or the folder «Роботи») against the tag by the book; exactly БТР (now repaired) and Кіберпес (alive: author) differ

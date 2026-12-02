@@ -108,6 +108,22 @@ for (let i = 0; i < 200; i++) {
   if (q.find((x) => x.t === "Без зброї")?.imm !== "не можна обеззброїти" || q.find((x) => x.t === "Приголомшений")?.imm !== "") { errors++; console.log("FAIL Шредер's quick aspects: " + JSON.stringify(q)); }
   else console.log("immune aspects (Доктор Шредер): OK");
 }
+// Гідра's row (mockup А, author 2026-12-02): the list of untreated consequences with its tooltip; none — no list
+{
+  const st = R.blankState();
+  st.species = "human";
+  st.cons = { l: "дзвін у вухах", m: "вивихнута щиколотка", m2: "", h: "масивна внутрішня кровотеча" };
+  st.consT = { l: false, m: false, m2: false, h: true };
+  st.other = [{ n: "Гідра", q: "2", note: "" }, { n: "Стимпак", q: "1", note: "" }];
+  let v = buildView(st, R.compute(st), createLogic({ st }), {});
+  const h = v.other[0];
+  const want = [["", "наслідок…"], ["l", "легкий: дзвін у вухах"], ["m", "середній: вивихнута щиколотка"]];
+  if (JSON.stringify(h.fastHeal?.map((x) => [x.v, x.n])) !== JSON.stringify(want) || h.fastHealLabel !== "Наслідок від фізичної шкоди, який вилікує Гідра" || !h.hasActs || v.other[1].fastHeal) { errors++; console.log("FAIL hydra's row: " + JSON.stringify(h)); }
+  st.cons = { l: "", m: "", m2: "", h: "" };
+  v = buildView(st, R.compute(st), createLogic({ st }), {});
+  if (v.other[0].fastHeal !== null || !v.other[0].usable) { errors++; console.log("FAIL hydra's row, nothing to heal: " + JSON.stringify(v.other[0])); }
+  else console.log("hydra's row: OK");
+}
 
 R.setRandom(null);
 console.log(`views ${views}, errors ${errors}`);

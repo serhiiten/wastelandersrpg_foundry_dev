@@ -198,7 +198,7 @@ function pieces(recipe) {
   const attr = {};
   const sessionAttr = {};
   const info = [];
-  const out = { heal: null, superHeal: false, hpDice: 0, endDice: 0, aspect: "", half: [] };
+  const out = { heal: null, superHeal: false, hpDice: 0, endDice: 0, aspect: "", half: [], fast: [] };
   const eff = { armor: 0, psi: 0, dmg: 0 };
   const lines = [];
   const sideLines = [];
@@ -218,7 +218,11 @@ function pieces(recipe) {
     else if (k === "hydra" || k === "melange" || k === "adrenalin") {
       const name = { hydra: "Гідра", melange: "Меланжева кислота", adrenalin: "Адреналін" }[k];
       lines.push(`ефект «${name === "Гідра" ? "Гідри" : name === "Адреналін" ? "Адреналіну" : "Меланжевої кислоти"}»`);
-      if (DRUGS[name]?.info) info.push(`Ефект «${name}»: ${DRUGS[name].info}`);
+      // Гідра / Меланжева кислота heal a chosen consequence themselves (fastHeal; author, 2026-12-02): no reminder to do it by
+      // hand; Меланжева's extra (the incurable addiction) stays a reminder
+      if (k === "hydra" || k === "melange") out.fast.push(k === "hydra" ? "phys" : "psy");
+      const extra = DRUGS[name]?.info;
+      if (extra) info.push(`Ефект «${name}»: ${k === "melange" ? extra.charAt(0).toLowerCase() + extra.slice(1) : extra}`);
     }
   });
   sides.forEach((s) => {
@@ -237,7 +241,7 @@ function pieces(recipe) {
 
 /**
  * The recipe as the rules engine's drug (see DRUGS in core.mjs and useItem in logic.mjs):
- * ch, heal / superHeal, eff {attr, armor, psi, dmg, half, t}, hpDice, endDice, sessionAttr, aspect, info, d, price.
+ * ch, heal / superHeal, fastHeal, eff {attr, armor, psi, dmg, half, t}, hpDice, endDice, sessionAttr, aspect, info, d, price.
  * @param {Recipe} recipe
  */
 export function recipeToDef(recipe) {
@@ -246,6 +250,7 @@ export function recipeToDef(recipe) {
   const def = { ch: Math.min(9, T.ch), drug: true, price: T.price };
   if (P.out.heal) def.heal = P.out.heal;
   if (P.out.superHeal) def.superHeal = true;
+  if (P.out.fast.length) def.fastHeal = P.out.fast.length > 1 ? "any" : P.out.fast[0];
   const eff = {};
   if (Object.keys(P.attr).length) eff.attr = P.attr;
   if (P.eff.armor) eff.armor = P.eff.armor;

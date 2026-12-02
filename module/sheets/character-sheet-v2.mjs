@@ -133,7 +133,7 @@ export class WastelandersCharacterSheetV2 extends HandlebarsApplicationMixin(Act
         arch: v.arch || "",
         species: [...(v.species ?? []), ...(v.speciesX ?? [])].find((o) => o.sel)?.n ?? "",
         aspects: (v.aspects ?? []).filter((a) => String(a.v).trim()),
-        chems: (v.other ?? []).filter((o) => o.hasActs).map((o) => ({ ...o, more: !!o.treat })),
+        chems: (v.other ?? []).filter((o) => o.hasActs).map((o) => ({ ...o, more: !!o.treat || !!o.fastHeal })),
         weapons: compactWeapons(v),
         // the grenades and explosives the attack can throw: in «Зброя» with «Атака» (author, 2026-11-20), not among the chips
         grenades: (v.other ?? []).filter((x) => x.atk && !x.hasActs).map((x) => ({ i: x.i, n: x.n || "без назви", nm: x.n || "", d: x.atkD, q: String(x.q ?? "").trim() && String(x.q).trim() !== "1" ? x.q : "" })),

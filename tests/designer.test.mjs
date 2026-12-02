@@ -157,7 +157,10 @@ ok(def.drug === true && def.ch >= 1 && def.ch <= 9 && typeof def.eff.t === "stri
 def = recipeToDef({ effects: [{ k: "super" }] });
 ok(def.superHeal === true && !def.heal && !def.eff, "def: superstimpak");
 def = recipeToDef({ effects: [{ k: "perkC", perk: pc }, { k: "hydra" }, { k: "adrenalin" }, { k: "melange" }], sides: [{ k: "consL" }] });
-ok(def.info.includes(pc) && /Гідра/.test(def.info) && /Адреналін/.test(def.info) && /Меланжева/.test(def.info) && /легкий/.test(def.info), "def: info carries the perk and the rest");
+ok(def.info.includes(pc) && /Адреналін/.test(def.info) && /Меланжева кислота»: також притлумлює/.test(def.info) && /легкий/.test(def.info), "def: info carries the perk and the rest");
+// Гідра / Меланжева кислота heal a chosen consequence themselves (author, 2026-12-02): fastHeal, no reminder to do it by hand
+ok(def.fastHeal === "any" && !/Гідра/.test(def.info), "def: hydra + melange → fastHeal any, no hydra reminder");
+ok(recipeToDef({ effects: [{ k: "hydra" }] }).fastHeal === "phys" && recipeToDef({ effects: [{ k: "melange" }] }).fastHeal === "psy" && !recipeToDef({ effects: [{ k: "dmg" }] }).fastHeal, "def: hydra phys, melange psy, others none");
 const desc = recipeDescription({ effects: [{ k: "dmg" }], sides: [{ k: "berserk" }], note: "Брудна варка." });
 ok(/Ціна виробництва 1 \(к\)/.test(desc) && /шанс залежності 2 \(d10 ≤ 2\)/.test(desc) && /берсерк/.test(desc) && /Брудна варка/.test(desc), "description: " + desc);
 
