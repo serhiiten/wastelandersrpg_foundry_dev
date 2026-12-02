@@ -213,11 +213,12 @@
         {{#if booster}}<select data-k="other.{{i}}.attr" title="Атрибут бустера" aria-label="Атрибут бустера">{{#each booster}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select>{{/if}}
         <button type="button" class="pust-x" data-action="act" data-act="row-del" data-l="other" data-i="{{i}}" data-confirm="1" title="Прибрати (натисни двічі)" aria-label="Прибрати"><i class="fa-solid fa-xmark"></i></button>
       </div>
-      {{#if desc}}<p class="pust-cmp-desc">{{desc}}</p>{{/if}}
+      {{!-- the list «який наслідок» right under the row, the description after it (mockup А, author 2026-12-02) --}}
       {{#if more}}<div class="pust-cmp-chem-more">
         {{#if fastHeal}}<select data-k="other.{{i}}.cons" class="pust-fhsel" title="{{fastHealLabel}}" aria-label="{{fastHealLabel}}">{{#each fastHeal}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select>{{/if}}
         {{#if treat}}<button type="button" data-action="act" data-act="chem-treat" data-i="{{i}}" title="Замість ОЗ — пролікувати легкий наслідок">Лікувати легкий наслідок</button>{{/if}}
       </div>{{/if}}
+      {{#if desc}}<p class="pust-cmp-desc">{{desc}}</p>{{/if}}
     </div>
     {{/each}}
   </section>

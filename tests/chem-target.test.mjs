@@ -2,7 +2,7 @@
 // Run: node tests/chem-target.test.mjs
 import * as Rc from "../module/rules/core.mjs";
 import { createLogic } from "../module/rules/logic.mjs";
-import { isMachineName, planHeal, spendDose, useCopyOn, MACHINE_WORDS, REVIVE } from "../module/rules/chem-target.mjs";
+import { isMachineName, planHeal, spendDose, targetFastHeal, targetRow, useCopyOn, MACHINE_WORDS, REVIVE } from "../module/rules/chem-target.mjs";
 
 let checks = 0, failures = 0;
 const ok = (c, m) => { checks++; if (!c) { failures++; console.log("FAIL " + m); } };
@@ -103,6 +103,17 @@ ok(!useCopyOn(t.s, t.L, { n: "Гідра" }) && t.msgs.at(-1) === "Обери в
 ok(useCopyOn(t.s, t.L, { n: "Гідра", cons: "h" }) && t.s.consAt?.h?.fast && !t.s.consT.m && t.s.other.length === 0, "hydra: the target's chosen slot healed, no row left behind");
 t = pc("human");
 ok(useCopyOn(t.s, t.L, { n: "Гідра" }) && /Немає наслідку, який могла б вилікувати Гідра/.test(t.s.chem.last), "hydra, nothing to heal: the dose still lands");
+// the app layer's choice: one slot — no window; several — the window's list; none — nothing; the giver's choice never travels
+t = pc("human");
+t.s.cons = { l: "", m: "вивих", m2: "", h: "" }; t.s.consT = { l: false, m: false, m2: false, h: false };
+ok(JSON.stringify(targetFastHeal(t.L)) === JSON.stringify({ cons: "m" }), "target, one untreated: chosen by itself, no window");
+t.s.cons.h = "опік";
+const tp = targetFastHeal(t.L);
+ok(!tp.cons && tp.pick?.map((x) => x.v).join() === "m,h" && tp.pick[0].n === "середній: вивих", `target, two: the window's list (${JSON.stringify(tp)})`);
+t.s.cons = { l: "", m: "", m2: "", h: "" };
+ok(JSON.stringify(targetFastHeal(t.L)) === "{}", "target, none: no choice");
+ok(JSON.stringify(targetRow({ n: "Гідра", q: "2", cons: "m" })) === JSON.stringify({ n: "Гідра" }), "the giver's consequence choice stays home");
+ok(JSON.stringify(targetRow({ n: "Бустер" }, "SL")) === JSON.stringify({ n: "Бустер", attr: "SL" }), "the booster's attribute travels");
 
 // «На ціль» reads the hidden tag «Неживий» (author, 2026-11-20): every compendium enemy, the old guess (a machine word in the
 // name or the folder «Роботи») against the tag by the book; exactly БТР (now repaired) and Кіберпес (alive: author) differ
