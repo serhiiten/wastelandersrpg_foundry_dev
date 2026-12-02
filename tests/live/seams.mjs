@@ -509,6 +509,40 @@ export async function waitSounds() {
   return W.waitSoundsPlayed();
 }
 
+/**
+ * Step 7b (A): the checks of «Отримання наслідків» an earlier step left are taken back as the GM's «Без наслідків» does
+ * (step 7 brings the character to 0 HP; plan 2026-12-02-zero-hp-consequences), so the attack's own signal is counted alone
+ */
+export async function consqClear() {
+  const { runAction } = await mod("applications/character-actions.mjs");
+  const { koClear } = await mod("rules/battle-health.mjs");
+  let n = 0;
+  for (const a of game.actors.filter((x) => x.type === "character" && x.system?.engine?.extra?.ko?.need)) {
+    await runAction(a, (st) => { koClear(st); }, { quiet: true });
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Step 7b (B): the check owed for the fall answered from the dock's own route — «Отримання наслідків» rolled at once, the
+ * consequence written (a fixed roll: 2d10 = 12, a medium one)
+ */
+export async function consqAnswer(actorId) {
+  const a = game.actors.get(actorId);
+  if (!a) return { ok: false, details: { error: "персонажа не видно гравцеві" } };
+  fixDice(0.3, 5);
+  const CP = await mod("applications/check-panel.mjs");
+  CP.openCheckPanel(a, { type: "consq" }, { btn: null, roll: true });
+  const btn = await until(() => document.querySelector(".pust-check .pust-hx [data-hx]"), { timeout: 20000, what: "блок «Записати наслідок»" }).catch(() => null);
+  if (!btn) return { ok: false, details: { error: "блоку «Записати наслідок» немає" } };
+  const name = btn.closest(".pust-hx")?.querySelector("[data-hx-name]");
+  if (name) name.value = "ТЕСТ Наслідок";
+  btn.click();
+  const done = await until(() => !(Number(a.system?.engine?.extra?.ko?.need?.n) > 0), { timeout: 15000, what: "наслідок записано" }).catch(() => false);
+  return { ok: !!done, details: { kind: btn.dataset.hx, ko: a.system?.engine?.extra?.ko ?? null, cons: a.system?.consequences ?? null } };
+}
+
 /** Step 7b (B): the player answers «Повністю» (the full damage, no roll) */
 export async function waitTake(msgId, rowId) {
   const P = await mod("applications/pending-attack.mjs");

@@ -13,11 +13,11 @@ import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { compute, drugOf } from "../rules/core.mjs";
 import { chatType } from "../rules/battle.mjs";
-import { consqPlan, writeConsq, answerConsq, koOwed, koFateTake, koGiver, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
+import { consqPlan, writeConsq, answerConsq, koOwed, koGiver, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
 import { waitDice } from "../helpers/dice-rolls.mjs";
 import { isCoverText } from "../rules/cover.mjs";
 import { postSupIfChanged, supSnap, fdOf, noteKoFate, postFateChange } from "./fate-card.mjs";
-import { readState, runAction } from "./character-actions.mjs";
+import { enqueue, readState, runAction } from "./character-actions.mjs";
 import { applyDamage, applyHeal } from "./apply-damage.mjs";
 import { postChat } from "./chat.mjs";
 import { registerWaitProvider } from "./waiting.mjs";
@@ -224,23 +224,28 @@ export function koRollLast(actor) {
  * changed count is held back by `noteKoFate`.
  */
 const GIVING = new Set();
+const dueOf = (actor) => int(actor?.system?.engine?.extra?.ko?.fate);
 export async function koFateGive(actor) {
-  if (actor?.type !== "character" || !(int(actor.system?.engine?.extra?.ko?.fate) > 0) || GIVING.has(actor.id)) return;
-  const users = game.users.map((u) => ({ id: u.id, active: u.active, isGM: u.isGM, owner: actor.testUserPermission(u, "OWNER") }));
+  if (actor?.type !== "character" || dueOf(actor) <= 0 || GIVING.has(actor.id)) return;
+  const users = game.users.map((u) => ({ id: u.id, active: u.active, isGM: u.isGM, owner: actor.testUserPermission(u, "OWNER"), pc: u.character?.id === actor.id }));
   if (koGiver(users) !== game.user.id || !isMainWindow()) return;
   GIVING.add(actor.id);
+  let was = null, now = null;
   try {
-    let was = null, now = null;
-    await runAction(actor, (st) => {
-      const n = koFateTake(st);
-      if (!n) return;
+    // a narrow write in the character's own queue (Fable-3, 1): the count, its engine copy and `fate: 0` — never the whole
+    // `system` from this window's snapshot, which would undo what the GM is still writing for the same hit (its states)
+    await enqueue(actor, async () => {
+      const n = dueOf(actor);
+      if (n <= 0) return;
+      const st = readState(actor);
       was = fdOf(st, compute(st)); now = was + n;
-      st.fdCur = String(now);
       noteKoFate(actor.id, n);
-    }, { quiet: true });
-    if (was != null) await postFateChange(actor, was, now, { why: "за падіння до 0 ОЗ" });
-  } catch (err) { console.warn("Пустельники | жетон Долі за 0 ОЗ", err); }
+      await actor.update({ system: { fate: { value: now }, engine: { fdCur: String(now), extra: { ko: { fate: 0 } } } } });
+    });
+  } catch (err) { console.warn("Пустельники | жетон Долі за 0 ОЗ", err); was = null; }
   finally { GIVING.delete(actor.id); }
+  if (was != null) await postFateChange(actor, was, now, { why: "за падіння до 0 ОЗ" });
+  if (dueOf(actor) > 0) koFateGive(actor); // a fall that came while this one was given (Fable-3, 2)
 }
 Hooks.on("updateActor", (a) => { if (a?.type === "character") koFateGive(a); });
 Hooks.on("userConnected", () => { for (const a of game.actors) koFateGive(a); }); // the giver left: another one takes it

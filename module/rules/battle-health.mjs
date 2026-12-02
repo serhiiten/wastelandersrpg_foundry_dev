@@ -97,7 +97,7 @@ export function sceneEndHealth(st, L, d) {
   if (ko) {
     if (int(ko.need?.n) > 0) lines.push(KO_OWED_LINE);
     delete ko.wake; delete ko.doomed;
-    if (!Object.keys(ko).length) delete st.ko;
+    koTidy(st);
   }
   if (lines.length) { const c = L.chem(); c.last = `${String(c.last || "").trim()} ${lines.join(" ")}`.trim(); }
   return lines;
@@ -165,23 +165,23 @@ export function koFallPatch(next, src, { now = Date.now(), whole = false } = {})
   return { patch: { chem: { koFate: true }, engine: { extra: { ko } } }, need };
 }
 
-/** The Fate tokens due for falls, taken off the state (the giver adds them to the count). Mutates `st`. @returns {number} */
-export function koFateTake(st) {
-  const ko = objOf(st?.ko), n = int(ko?.fate);
-  if (!ko || n <= 0) return 0;
-  delete ko.fate;
+/** `ko` with nothing left in it goes (a token given leaves `fate: 0`: a partial write can't delete a key). Mutates `st`. */
+function koTidy(st) {
+  const ko = objOf(st?.ko);
+  if (!ko) return;
+  if (int(ko.fate) <= 0) delete ko.fate;
   if (!Object.keys(ko).length) delete st.ko;
-  return n;
 }
 
 /**
- * Who gives the token due (one window in the world): the first active player who owns the character (by id), whose own
- * spending goes through the same queue, else the first active GM. Pure. @param {{id, active, isGM, owner}[]} users
+ * Who gives the token due (one window in the world): the active player whose «Player Character» it is (`pc`), else the first
+ * active player who owns it (by id) — their own spending goes through the same queue — else the first active GM (Fable-3:
+ * with several owning players the one who plays it first). Pure. @param {{id, active, isGM, owner, pc}[]} users
  */
 export function koGiver(users) {
   const byId = (a, b) => String(a.id).localeCompare(String(b.id));
   const on = (users ?? []).filter((u) => u.active).sort(byId);
-  return (on.find((u) => !u.isGM && u.owner) ?? on.find((u) => u.isGM))?.id ?? null;
+  return (on.find((u) => !u.isGM && u.owner && u.pc) ?? on.find((u) => !u.isGM && u.owner) ?? on.find((u) => u.isGM))?.id ?? null;
 }
 
 /** The checks owed and the roll waiting to be written: `{n, at, scene, roll}` or null */
@@ -199,7 +199,7 @@ export function koDone(st) {
   const n = int(objOf(ko.need)?.n) - 1;
   if (n > 0) ko.need = { ...ko.need, n }; else delete ko.need;
   delete ko.roll;
-  if (!Object.keys(ko).length) delete st.ko;
+  koTidy(st);
 }
 
 /** The GM's «Без наслідків»: nothing is owed any more (the Fate token stays: answer — А). Mutates `st`. */
@@ -207,7 +207,7 @@ export function koClear(st) {
   const ko = objOf(st?.ko);
   if (!ko) return;
   delete ko.need; delete ko.roll;
-  if (!Object.keys(ko).length) delete st.ko;
+  koTidy(st);
 }
 
 /**

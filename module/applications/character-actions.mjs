@@ -40,9 +40,9 @@ function ui_notify(level, msg) {
   notify[level]?.(msg);
 }
 
-/** Serialise saves per actor, so quick clicks don't interleave */
+/** Serialise saves per actor, so quick clicks don't interleave (exported: the Fate token of a fall, battle-health.mjs) */
 const queues = new Map();
-function enqueue(actor, job) {
+export function enqueue(actor, job) {
   const prev = queues.get(actor.uuid) || Promise.resolve();
   const next = prev.catch(() => {}).then(job);
   queues.set(actor.uuid, next);

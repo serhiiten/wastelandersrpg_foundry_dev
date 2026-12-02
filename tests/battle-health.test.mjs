@@ -264,16 +264,19 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   // the doomed: the token, no check (answer 5 — А)
   r = H.koFallPatch({ hp: { value: 0 } }, src(1, 0, { doomed: true }), { now: 4000 });
   eq([r.need, r.patch.engine.extra.ko], [false, { doomed: true, fate: 1 }], "koFallPatch: the doomed gets the token, owes no check");
-  // the giver takes the tokens due off the state
-  const g = { ko: { need: { n: 1, at: 1, scene: 1 }, fate: 2 } };
-  eq([H.koFateTake(g), g.ko], [2, { need: { n: 1, at: 1, scene: 1 } }], "koFateTake: the tokens due, the check stays");
-  const g2 = { ko: { fate: 1 } };
-  eq([H.koFateTake(g2), "ko" in g2, H.koFateTake(g2)], [1, false, 0], "koFateTake: an empty ko goes; nothing twice");
   // who gives: the first active player owning it, else the first active GM
   const U = (id, active, isGM, owner) => ({ id, active, isGM, owner });
   eq(H.koGiver([U("b", true, true, true), U("p2", true, false, true), U("p1", true, false, true)]), "p1", "koGiver: the first active owning player");
   eq(H.koGiver([U("g2", true, true, true), U("g1", true, true, true), U("p1", false, false, true), U("x", true, false, false)]), "g1", "koGiver: no player here — the first active GM");
   eq(H.koGiver([U("p1", false, false, true)]), null, "koGiver: nobody active");
+  eq(H.koGiver([U("g1", true, true, true)]), "g1", "koGiver: only the GM");
+  eq(H.koGiver([{ ...U("p1", true, false, true) }, { ...U("p2", true, false, true), pc: true }]), "p2", "koGiver: the player whose character it is, first (Fable-3)");
+  eq(H.koGiver([U("p1", false, false, true), U("p2", true, false, true)]), "p2", "koGiver: an owner away is skipped");
+  // a token given leaves `fate: 0` (a partial write can't delete a key): the tidy drops it with an empty ko
+  const t1 = { ko: { fate: 0, need: { n: 1, at: 1, scene: 1 } } }; H.koDone(t1);
+  ok(!("ko" in t1), "koDone: `fate: 0` is nothing — ko goes");
+  const t2 = { ko: { fate: 1, need: { n: 1, at: 1, scene: 1 } } }; H.koClear(t2);
+  eq(t2.ko, { fate: 1 }, "koClear: a token still due stays");
 }
 {
   // koOwed / koDone / koClear / koRollFrom
@@ -326,6 +329,10 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   const L2 = logic(st2); L2.endScene(true);
   H.sceneEndHealth(st2, L2, Rc.compute(st2));
   ok(!("ko" in st2), "sceneEndHealth: an empty ko goes (the HTML copy's way)");
+  const st3 = fresh(); st3.ko = { fate: 1, wake: true };
+  const L3 = logic(st3); L3.endScene(true);
+  H.sceneEndHealth(st3, L3, Rc.compute(st3));
+  eq(st3.ko, { fate: 1 }, "sceneEndHealth: a token still due stays");
 }
 {
   // st.ko.need survives the round trip of the adapter (Fable 18)
