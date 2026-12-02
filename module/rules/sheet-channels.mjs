@@ -41,11 +41,19 @@ export function channelOf(act, data = {}) {
 /**
  * The card's title and text for an action of channel «card».
  * `msgs` — the action's own messages (not the refusals); `chem` — the state's `chem` after it (its `last` / `restLast`).
- * Returns null when the action said nothing: nothing happened, no card.
+ * `changed` — the engine's line (`chem.last` / `restLast`) changed: the action happened even if all it said was a
+ *   warning (a new addiction says only «Залежність від «…».», kind «bad», and no «… вжито.»; defect of 2026-12-02).
+ * Returns null when the action said nothing and changed nothing: nothing happened, no card.
  */
-export function cardText(act, msgs, chem = {}) {
+export function cardText(act, msgs, chem = {}, { changed = false } = {}) {
   const c = channelOf(act);
-  if (c.ch !== "card" || !msgs?.length) return null;
+  if (c.ch !== "card") return null;
+  if (!msgs?.length) {
+    if (!changed) return null;
+    msgs = [];
+    const line = act === "rest" ? chem.restLast : chem.last;
+    if (!String(line || "").trim()) return null;
+  }
   if (act === "chem-use") {
     // «Стимпак. +8 ОЗ…» → title «Стимпак», the rest is the text
     const last = String(chem.last || "");
@@ -58,5 +66,6 @@ export function cardText(act, msgs, chem = {}) {
   }
   if (act === "rest" && chem.restLast) return { title: c.title, text: String(chem.restLast), icon: c.icon };
   if (["chem-scene", "chem-day", "chem-session"].includes(act) && chem.last) return { title: c.title, text: String(chem.last), icon: c.icon };
+  if (!msgs.length) return chem.last ? { title: c.title, text: String(chem.last), icon: c.icon } : null;
   return { title: c.title, text: msgs.join(" "), icon: c.icon };
 }
