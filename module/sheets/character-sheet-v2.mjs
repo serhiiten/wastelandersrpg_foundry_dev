@@ -181,21 +181,28 @@ export class WastelandersCharacterSheetV2 extends HandlebarsApplicationMixin(Act
     const toast = (msg, kind) => { if (!msg) return; if (kind === "bad") notify.warn(msg); else msgs.push(String(msg)); };
     this.#clearNote();
     let chem = null;
+    let changed = false;
     const out = await runAction(this.document, async (st, L) => {
+      // the engine's line before the action: a new addiction only warns (kind «bad»), the changed line says it happened
+      const before = [st.chem?.last, st.chem?.restLast];
       const r = await fn(createController(st, L, { toast }), st, L, (m) => toast(m));
       chem = foundry.utils.deepClone(st.chem ?? {});
+      changed = chem.last !== before[0] || chem.restLast !== before[1];
       return r;
     }, { ui: this.ui.rest, toast });
-    await this.#say(msgs, chem, ctx);
+    await this.#say(msgs, chem, ctx, changed);
     return out;
   }
 
-  /** The messages of an action, by its channel */
-  async #say(msgs, chem, { act = "", data = {} } = {}) {
-    if (!msgs.length) return;
+  /** The messages of an action, by its channel; `changed`: the engine's line changed (the action happened) */
+  async #say(msgs, chem, { act = "", data = {} } = {}, changed = false) {
     const c = channelOf(act, data);
+    if (c.ch === "card" && (msgs.length || changed)) {
+      const card = cardText(c.act, msgs, chem ?? {}, { changed });
+      return void (card && (await postSheetCard(this.document, card)));
+    }
+    if (!msgs.length) return;
     if (c.ch === "none") return;
-    if (c.ch === "card") return void (await postSheetCard(this.document, cardText(c.act, msgs, chem ?? {})));
     this.#note = { ...(this.#anchor ?? {}), tab: this.ui.tab, text: msgs.join(" "), until: Date.now() + NOTE_MS, fresh: true };
     if (this.element) this.#showNote(this.element);
   }

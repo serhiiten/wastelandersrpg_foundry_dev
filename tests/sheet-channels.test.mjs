@@ -33,5 +33,42 @@ ok(c?.title === "Припаси за кришки" && c.text === "Припаси
 c = cardText("buy", ["Додано в мотлох: Стимпак.", "Куплено за 15(к): Стимпак. Кришок лишилося 5."], {});
 ok(c?.title === "Покупка" && /Куплено/.test(c.text), "a purchase: all its messages in one card");
 
+// a new addiction (defect, 2026-12-02): the engine says only «Залежність від «…».» (kind «bad», a pop-up) and no
+// «… вжито.»; the sheet must still post the card, from the changed engine line with the addiction roll
+import * as Rc from "../module/rules/core.mjs";
+import { createLogic } from "../module/rules/logic.mjs";
+{
+  const realGRV = globalThis.crypto.getRandomValues;
+  globalThis.crypto.getRandomValues = (a) => { a[0] = 0; return a; }; // rnd(10) → 1: the addiction roll always hits
+  try {
+    const st = Rc.rollCharacter(null);
+    st.species = "human";
+    st.feats = (st.feats || []).filter((f) => !["Кіборг", "Опірність до хімії", "Професійний торчок", "Найткін", "Чутливість до хімії"].includes(f));
+    delete st.chem;
+    st.other = [{ n: "Гідра", q: "3" }];
+    const msgs = [], bad = [];
+    const L = createLogic({ st, toast: (m, k) => (k === "bad" ? bad : msgs).push(m) });
+    const before = L.chem().last;
+    L.useItem(0);
+    const chem = L.chem();
+    ok(chem.addictions.some((a) => a.drug === "Гідра"), "the forced roll gives a new addiction");
+    ok(!msgs.length && bad.length === 1, "the engine only warns about a new addiction (why the card was lost)");
+    ok(cardText("chem-use", msgs, chem) === null, "with nothing said and no change: no card");
+    c = cardText("chem-use", msgs, chem, { changed: chem.last !== before });
+    ok(c?.title === "Гідра" && /Кидок на залежність: 1 ≤ 2 — залежність від «Гідра»!/.test(c.text), "a new addiction: the card with the roll and the addiction");
+    // the second dose: already addicted, the engine says «вжито», the card as before
+    msgs.length = 0;
+    L.useItem(0);
+    c = cardText("chem-use", msgs, L.chem());
+    ok(msgs.length && c?.title === "Гідра" && /уже є/.test(c.text), "the next dose: the card as before");
+  } finally { globalThis.crypto.getRandomValues = realGRV; }
+}
+// the sheet passes «changed» to the card (else a warning-only action loses it again)
+{
+  const sheet = read("../module/sheets/character-sheet-v2.mjs");
+  ok(/cardText\(c\.act, msgs, chem \?\? \{\}, \{ changed \}\)/.test(sheet) && /msgs\.length \|\| changed/.test(sheet), "the sheet posts a card when the engine line changed");
+}
+ok(cardText("rest", [], { last: "x" }, { changed: false }) === null, "a refusal (no change): no card");
+
 console.log(`sheet-channels: ${checks - failures}/${checks} passed`);
 if (failures) process.exit(1);
