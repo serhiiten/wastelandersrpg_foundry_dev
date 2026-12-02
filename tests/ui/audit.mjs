@@ -649,7 +649,9 @@ const SCENARIOS = {
     if (chkB?.classList.contains("is-waiting")) {
       const sub = chkB.querySelector(".pust-md-chk-sub");
       a.ok("кнопка з очікуванням: 340 × 66, світиться", Math.round(R(chkB).width) === 340 && Math.round(R(chkB).height) === 66 && chkB.classList.contains("pust-waits"), `${Math.round(R(chkB).width)} × ${Math.round(R(chkB).height)}`);
-      a.ok("смуга «Увага» під написом кнопки, на всю ширину", !!sub && !sub.hidden && Math.abs(R(sub).bottom - R(chkB).bottom) <= 2 && R(sub).width >= R(chkB).width - 4, sub ? `${Math.round(R(sub).width)} px` : "немає");
+      // ≤ 2.5 px (2026-12-02): the strip ends at the button's 1 px inner border, i.e. 2.00 px at DPR 1 and 2.12 at the
+      // author's DPR 1.14 (Windows scaling) — no visible fault; 2.5 still catches a strip that slid off its place
+      a.ok("смуга «Увага» під написом кнопки, на всю ширину", !!sub && !sub.hidden && Math.abs(R(sub).bottom - R(chkB).bottom) <= 2.5 && R(sub).width >= R(chkB).width - 4, sub ? `${Math.round(R(sub).width)} px` : "немає");
       if (sub) { a.noCut(sub, "b, span"); a.readable(sub, "b, span"); }
     }
     // the strip over another check (author, 2026-12-02, mockup Б): nothing cut, its buttons inside it, a target of 24 px at least

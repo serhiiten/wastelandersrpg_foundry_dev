@@ -102,9 +102,9 @@ export function dockLine(items) {
   if (items.every((it) => it.kind === "dodge")) return n === 1 ? "Атака по тобі · чекає уникнення" : `Атаки по тобі · чекають ${n}`;
   if (items.every((it) => it.kind === "consq")) {
     // rolled, not written: the strip's «Запиши наслідок» (the check is no longer what waits)
-    if (n === 1 && items[0].status === "rolled") return "0 ОЗ · запиши наслідок";
-    if (n === 1) return "0 ОЗ · чекає перевірка наслідків";
-    return `0 ОЗ · ${few(n, "чекає", "чекають", "чекають")} ${n} ${few(n, "перевірка", "перевірки", "перевірок")} наслідків`;
+    if (n === 1 && items[0].status === "rolled") return "Нуль ОЗ · запиши наслідок";
+    if (n === 1) return "Нуль ОЗ · чекає перевірка наслідків";
+    return `Нуль ОЗ · ${few(n, "чекає", "чекають", "чекають")} ${n} ${few(n, "перевірка", "перевірки", "перевірок")} наслідків`;
   }
   return `Чекають на тебе: ${n}`;
 }
@@ -127,7 +127,7 @@ const VERDICT_NAME = ["Невдача", "Частковий успіх", "Усп
 export function consqBar(it) {
   const rolled = it.status === "rolled";
   return {
-    head: "0 ОЗ · ти вибуваєш зі сцени",
+    head: "Нуль ОЗ · ти вибуваєш зі сцени",
     text: rolled ? `Кинуто: ${VERDICT_NAME[it.verdict] ?? "результат"}. Запиши наслідок.` : "Отримання наслідків: перевірка ВТР",
     buttons: rolled
       ? [{ act: "write", label: "Записати наслідок", main: true, icon: "fa-pen", tip: "Відкрити «Отримання наслідків»: назва наслідку й слот" }]

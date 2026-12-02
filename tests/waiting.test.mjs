@@ -89,14 +89,14 @@ eq(dodgeBar({ ...w[0], src: "" }).who, "Ворог", "strip: a nameless attacker
   dd = waitDiff([waitSig({ kind: "dodge", key: "m|r0", status: "wait" })], [a]);
   eq(dd.rose, ["consq"], "consq rises while the dodge goes in the same step");
   // the dock's words
-  eq(dockLine([a]), "0 ОЗ · чекає перевірка наслідків", "dock: one check");
-  eq(dockLine([{ ...a, n: 2 }]), "0 ОЗ · чекають 2 перевірки наслідків", "dock: two checks of one character");
-  eq(dockLine([{ ...a, n: 5 }]), "0 ОЗ · чекають 5 перевірок наслідків", "dock: five");
-  eq(dockLine([b]), "0 ОЗ · запиши наслідок", "dock: rolled, not written");
+  eq(dockLine([a]), "Нуль ОЗ · чекає перевірка наслідків", "dock: one check");
+  eq(dockLine([{ ...a, n: 2 }]), "Нуль ОЗ · чекають 2 перевірки наслідків", "dock: two checks of one character");
+  eq(dockLine([{ ...a, n: 5 }]), "Нуль ОЗ · чекають 5 перевірок наслідків", "dock: five");
+  eq(dockLine([b]), "Нуль ОЗ · запиши наслідок", "dock: rolled, not written");
   eq(dockLine([w[0], { ...a, n: 2 }]), "Чекають на тебе: 3", "dock: mixed, the checks counted");
   eq(waitCount([w[0], { ...a, n: 2 }]), 3, "waitCount: a consequence item counts its checks");
   // the strip
-  eq([consqBar(a).head, consqBar(a).text, consqBar(a).buttons.map((x) => x.act)], ["0 ОЗ · ти вибуваєш зі сцени", "Отримання наслідків: перевірка ВТР", ["roll"]], "strip: before the roll");
+  eq([consqBar(a).head, consqBar(a).text, consqBar(a).buttons.map((x) => x.act)], ["Нуль ОЗ · ти вибуваєш зі сцени", "Отримання наслідків: перевірка ВТР", ["roll"]], "strip: before the roll");
   eq([consqBar(b).text, consqBar(b).buttons.map((x) => x.act)], ["Кинуто: Невдача. Запиши наслідок.", ["write"]], "strip: after the roll, no second roll");
 }
 
@@ -108,7 +108,7 @@ eq(dodgeBar({ ...w[0], src: "" }).who, "Ворог", "strip: a nameless attacker
   eq([pickWait(L, "dodge").it.key, pickWait(L, "dodge").more], ["v|1", 0], "pickWait: the check owed over «Уникнення шкоди»");
   eq(pickWait(L, "attack").it.key, "m|r0", "pickWait: over another check the newest");
   eq(pickWait([cq], "consq"), { it: null, more: 0 }, "pickWait: the panel already on it — no strip");
-  eq(dockLine([{ kind: "consq", key: "x", n: 21, status: "wait" }]), "0 ОЗ · чекає 21 перевірка наслідків", "dock: 21 — the verb agrees");
+  eq(dockLine([{ kind: "consq", key: "x", n: 21, status: "wait" }]), "Нуль ОЗ · чекає 21 перевірка наслідків", "dock: 21 — the verb agrees");
 }
 
 console.log(failures ? `${failures} of ${checks} checks FAILED` : `${checks}/${checks} checks passed`);
