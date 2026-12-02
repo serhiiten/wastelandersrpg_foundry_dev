@@ -1,6 +1,6 @@
 // The check panel's small rules (author, 2026-11-22, package П1; module/rules/check-route.mjs).
 // Run: node tests/check-route.test.mjs
-import { dockAction, keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../module/rules/check-route.mjs";
+import { dockAction, keepTargets, litPreset, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, skillOnOpen, unfinished, waitsForAction } from "../module/rules/check-route.mjs";
 import * as Core from "../module/rules/core.mjs";
 import { createLogic } from "../module/rules/logic.mjs";
 
@@ -98,6 +98,29 @@ ok(dockAction({ rendered: true, it: { ...IT, status: "rolled" }, sameActor: true
 ok(dockAction({ rendered: true, it: { ...IT, kind: "consq", status: "rolled" }, sameActor: true }) === "open", "a consequence rolled, not written: opens to write it");
 ok(dockAction({ rendered: false, it: { ...IT, status: "rolled" } }) === "open", "closed, the avoidance rolled: opens it (its result)");
 ok(dockAction({ rendered: true, it: IT, sameActor: false, held: true, keeps: true }) === "open", "another character shown: opens the waiting one");
+
+// check-nits вада 1: an avoidance opened after an attack starts without its skill (the wiki: ВП, ІН or ВТР alone)
+ok(skillOnOpen("dodge", undefined, "Стрільба") === "", "avoidance after «ВП 0 + Стрільба»: no skill");
+ok(skillOnOpen("consq", undefined, "Герць") === "", "the check owed: no skill");
+ok(skillOnOpen("dodge", "Атлетика", "Стрільба") === "Атлетика", "a skill given with it stays");
+ok(skillOnOpen("med", undefined, "Медицина") === "Медицина" && skillOnOpen(undefined, undefined, "Стрільба") === "Стрільба", "other kinds keep the skill");
+// on the real engine: the attack's preset, then the avoidance as the panel's preset() sets it
+{
+  Core.setRandom(Core.mulberry32(2));
+  const L = createLogic({ st: Core.rollCharacter(null), ui: {} });
+  L.rollerClick({ tagName: "BUTTON", dataset: { r: "preset", v: "0" } });
+  ok(L.R.skill === "Стрільба", "attack preset: Стрільба");
+  L.R.type = "dodge"; L.applyTypeDefaults("dodge"); L.R.attr = "VP";
+  ok(L.R.skill === "Стрільба", "the engine's dodge defaults alone keep the skill (why the panel resets it)");
+  L.R.skill = skillOnOpen("dodge", undefined, L.R.skill);
+  ok(L.R.skill === "" && L.ROLL_PRESETS[presetIndexOf(L.ROLL_PRESETS, "dodge", L.R.attr)].s === "", "avoidance: as its ready check, no skill");
+}
+
+// check-nits вада 3: the lit ready check
+ok(litPreset("dodge", "preset:ВП — фізична шкода", "preset:ІН — психічна шкода") === "preset:ВП — фізична шкода", "avoidance with a ready check: that one");
+ok(litPreset("dodge", null, "preset:ВП — фізична шкода") === null, "avoidance on УДЧ / СПР: none lit, not the one pressed before");
+ok(litPreset("attack", null, "preset:СПР + Стрільба (бій на відстані)") === "preset:СПР + Стрільба (бій на відстані)", "an attack: the one pressed");
+ok(litPreset("gen", null, undefined) === null, "nothing pressed: none");
 
 console.log(failures ? `check-route: ${failures} of ${checks} FAILED` : `check-route: all ${checks} passed`);
 process.exit(failures ? 1 : 0);

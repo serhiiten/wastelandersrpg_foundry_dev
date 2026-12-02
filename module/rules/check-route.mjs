@@ -59,6 +59,26 @@ export function presetIndexOf(list, type, attr = "") {
 }
 
 /**
+ * The skill a check opened by its kind starts with (author, 2026-12-02, check-nits вада 1): «Уникнення шкоди» and «Отримання
+ * наслідків» roll an attribute alone (the wiki, «Стандартні дії»: ВП, ІН or ВТР), so the skill of the check before (an
+ * attack's «Стрільба») is dropped; a skill given with it stays, other kinds keep the current one.
+ */
+export function skillOnOpen(type, skill, cur = "") {
+  if (skill) return skill;
+  return ["dodge", "consq"].includes(type) ? "" : cur;
+}
+
+/**
+ * The ready check lit in the panel (author, 2026-12-02, check-nits вада 3): the one an avoidance or the check owed stands for by
+ * kind and attribute; else the one pressed by hand. An avoidance on an attribute without a ready check (УДЧ taken by «Воно
+ * саме виходить», СПР) lights none: the one pressed before stood for another attribute.
+ */
+export function litPreset(type, readyKey, picked) {
+  if (readyKey) return readyKey;
+  return type === "dodge" ? null : picked ?? null;
+}
+
+/**
  * A result that still waits for the user's action (author, 2026-12-02, mockup 1А; Fable): the dock's button opens the panel as
  * it was instead of an avoidance over it. An attack or a grenade's failure not dealt (`unfinished`); healing or repair rolled
  * and not applied (`last.hx` empty); a split damage not sent; an avoidance rolled for another attack and not applied.

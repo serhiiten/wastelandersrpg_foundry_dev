@@ -15,7 +15,7 @@ import { attackMode, choiceEmpOnly, damageEffects, dieSides, dieTypes, isDamageE
 import { atkIgnores, atkIgnoreN, applyParts } from "../rules/battle.mjs";
 import { clearTargets, sendBlast, sendDamage, sendEffects, sendSplitDamage } from "./apply-damage.mjs";
 import { chipsLeft, directedHalf, isBlast, spendOne, DIRECTED } from "../rules/grenade-fail.mjs";
-import { dockAction, keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../rules/check-route.mjs";
+import { dockAction, keepTargets, litPreset, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, skillOnOpen, unfinished, waitsForAction } from "../rules/check-route.mjs";
 import { clampShare, effectTargetIdle, evenSplit, splitBlock, splitLeft } from "../rules/damage-split.mjs";
 import { offer as fxOffer, effectOf, effectText, toggle as fxToggle, keep as fxKeep, hitFx } from "../rules/attack-effects.mjs";
 import { activeCover, isCoverText } from "../rules/cover.mjs";
@@ -501,7 +501,8 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       L.applyTypeDefaults(p.type);
     }
     if (p.attr) R.attr = p.attr;
-    if (p.skill) R.skill = p.skill;
+    // an avoidance or the check owed rolls the attribute alone: the attack's skill before it goes (check-nits вада 1)
+    if (p.type || p.skill) R.skill = skillOnOpen(p.type, p.skill, R.skill);
     if (p.weapon != null && st.weapons[+p.weapon]) {
       R.type = "attack";
       L.applyTypeDefaults("attack");
@@ -1254,7 +1255,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const { L: kL } = evaluate(this.actor);
     const kR = this.#load(kL);
     const ki = presetIndexOf(kL.ROLL_PRESETS, kR.type, kR.attr);
-    const pk = ki != null ? pickedKey(kL, "preset", ki) : PICKED.get(this.actor.uuid);
+    const pk = litPreset(kR.type, ki != null ? pickedKey(kL, "preset", ki) : null, PICKED.get(this.actor.uuid));
     if (pk) {
       root.querySelectorAll('button[data-r="preset"], button[data-r="xpreset"]').forEach((b) => {
         const on = pickedKey(kL, b.dataset.r, b.dataset.v) === pk;
