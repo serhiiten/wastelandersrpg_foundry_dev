@@ -12,7 +12,7 @@
 import { activeGmHere } from "../helpers/main-window.mjs";
 import { DRUGS, OFFICIAL_DRUGS, boosterAttr, drugOf, registerCustomDrugs } from "../rules/core.mjs";
 import { createLogic } from "../rules/logic.mjs";
-import { planHeal, spendDose, useCopyOn } from "../rules/chem-target.mjs";
+import { planHeal, spendDose, targetFastHeal, targetRow, useCopyOn } from "../rules/chem-target.mjs";
 import { targetProfile } from "../rules/target-profile.mjs";
 import { applyHeal, clearTargets } from "./apply-damage.mjs";
 import { readState, runAction } from "./character-actions.mjs";
@@ -100,23 +100,22 @@ export async function useOnTarget(giverActor, i) {
   if (!D) { warn("Це не медикамент."); return false; }
   const q = parseInt(o.q, 10);
   if (!Number.isNaN(q) && q <= 0) { warn("Цієї речі не лишилося."); return false; }
-  const row = { n: o.n };
+  let attr = null;
   if (D.booster) {
-    const attr = boosterAttr(o);
+    attr = boosterAttr(o);
     if (!attr) { warn("Обери в рядку, який атрибут підсилює бустер."); return false; }
-    row.attr = attr;
   }
+  const row = targetRow(o, attr);
   const canWrite = game.user.isGM || target.isOwner;
   if (!canWrite && !game.users.activeGM) { warn("Дозу на чужу ціль застосовує Доглядач, а його зараз немає в грі."); return false; }
   // Гідра / Меланжева кислота on a character: which of the TARGET's untreated consequences (author, 2026-12-02; the giver's own
   // choice in the row is about the giver's slots and never travels); none — the dose still goes (addiction), one — no window
   if (D.fastHeal && target.type === "character") {
-    const tst = readState(target);
-    const slots = createLogic({ st: tst, toast: () => {} }).fastHealOptions(null)?.filter((x) => x.v) || [];
-    if (slots.length === 1) row.cons = slots[0].v;
-    else if (slots.length > 1) {
-      const k = await pickTargetCons(key, slots);
-      if (!slots.some((x) => x.v === k)) return false;
+    const t = targetFastHeal(createLogic({ st: readState(target), toast: () => {} }));
+    if (t.cons) row.cons = t.cons;
+    else if (t.pick) {
+      const k = await pickTargetCons(key, t.pick);
+      if (!t.pick.some((x) => x.v === k)) return false;
       row.cons = k;
     }
   }

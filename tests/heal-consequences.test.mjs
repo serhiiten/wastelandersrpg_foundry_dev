@@ -369,6 +369,38 @@ const make = (cons, consT) => {
     ok(T.L.fastHealLabel(Rc.DRUGS["Гідра"], "Гідра") === "Наслідок від фізичної шкоди, який вилікує Гідра", "hydra: the list's tooltip");
     ok(!Rc.DRUGS["Гідра"].info && /^Обери один наслідок фізичної шкоди/.test(Rc.DRUGS["Гідра"].d), "hydra: the description in d, no reminder");
   }
+  // a stale choice «m2» without «Міцний»: one other untreated — that one; two — refused
+  {
+    const T = mk({ m: "вивих" });
+    T.use("m2");
+    ok(T.st.consAt.m?.fast && !T.st.consAt.m2, "stale m2 without Міцний, one other: the moderate one healed");
+    const U = mk({ m: "вивих", h: "опік" });
+    U.use("m2");
+    ok(U.toasts.includes("Обери в рядку, який наслідок лікує Гідра.") && !U.st.consT.m && U.st.other[0].q === "3", "stale m2 without Міцний, two others: refused, nothing spent");
+  }
+  // Меланжева кислота on a light and a heavy one
+  {
+    const T = mk({ l: "тремор", h: "параноя" });
+    let last = T.use("l", "Меланжева кислота");
+    ok(T.st.cons.l === "" && last.startsWith("Меланжева кислота. Легкий наслідок «тремор» минув — слот вільний."), `melange light: «${last}»`);
+    last = T.use("h", "Меланжева кислота");
+    ok(last.includes("Тяжкий наслідок «параноя» вилікувано — перейменуй його. Він зникне наприкінці цієї сесії."), `melange heavy: «${last}»`);
+    T.scene(); ok(T.st.cons.h === "параноя", "melange heavy: stays through the scene");
+    T.session(); ok(T.st.cons.h === "", "melange heavy: gone at the session's end");
+  }
+  // the sheet's fields (controller setField, as the Foundry sheet writes them): erased name → a new one → the tick: normal clock
+  {
+    const { createController } = await import("../module/rules/controller.mjs");
+    const T = mk({ m: "вивих" });
+    T.use("m");
+    const C = createController(T.st, T.L, {});
+    C.setField("cons.m", ""); C.setField("cons.m", "струс"); C.setField("consT.m", true, { type: "checkbox" });
+    ok(!T.st.consAt?.m && J(T.L.treatedDue("m")) === J({ unit: "session", left: 1 }), `setField: erased, new, ticked — no fast mark (${J(T.st.consAt)})`);
+    const U = mk({ h: "опік" }); U.use("h");
+    const CU = createController(U.st, U.L, {});
+    CU.setField("consT.h", false, { type: "checkbox" });
+    ok(!U.st.consAt?.h, "setField: the tick cleared — the stamp gone");
+  }
   // random walks over the fast clock: the text says what the next end does, on every step («untick» as the sheet does it)
   {
     const will = (kind, d) => (d.unit === "scene" ? kind !== "scene" || d.left === 0 : kind === "session" && d.left === 0);

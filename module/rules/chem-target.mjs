@@ -78,6 +78,25 @@ export function spendDose(st, i) {
 }
 
 /**
+ * The row a dose on a target carries: the name and the booster's attribute — never the giver's own consequence choice
+ * (`cons` names a slot of the giver's sheet; author, 2026-12-02)
+ */
+export function targetRow(o, attr) {
+  const row = { n: o.n };
+  if (attr) row.attr = attr;
+  return row;
+}
+
+/**
+ * Гідра / Меланжева кислота on a character: the target's untreated consequences (its own engine `L`).
+ * @returns {{cons?:string, pick?:Array<{v:string,n:string}>}} one — chosen by itself; several — the window picks; none — {}
+ */
+export function targetFastHeal(L) {
+  const slots = L.fastHealOptions(null)?.filter((x) => x.v) || [];
+  return slots.length === 1 ? { cons: slots[0].v } : slots.length > 1 ? { pick: slots } : {};
+}
+
+/**
  * Uses a copy of the row on a character state with the rules engine of that character.
  * @param {object} st  the target's state
  * @param {object} L   its logic (createLogic)

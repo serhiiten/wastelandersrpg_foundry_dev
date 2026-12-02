@@ -190,7 +190,13 @@ export function createController(st, L, { toast = () => {}, rng, cat } = {}) {
       if (st.arch === "Псионік") st.arch = "";
     }
     if (/^(species|exp|set\.free)$/.test(k) || k.startsWith("imp.")) clampAttrs();
-    if (k.startsWith("cons.") && !String(v || "").trim()) st.consT[k.slice(5)] = false;
+    // not treated (the name erased or the tick cleared): no countdown stamp, so a new tick counts afresh, without Гідра's mark
+    // (the HTML sheet's onChange; actorToState drops it on read as well)
+    if ((k.startsWith("cons.") && !String(v || "").trim()) || (k.startsWith("consT.") && !v)) {
+      const s = k.slice(k.indexOf(".") + 1);
+      st.consT[s] = false;
+      if (st.consAt) delete st.consAt[s];
+    }
     return true;
   }
 
