@@ -46,3 +46,41 @@ export function keepTargets(last, fxDone = false, blast = false) {
   if (TARGET_TYPES.includes(last.type)) return true;
   return unfinished(last, fxDone);
 }
+
+/**
+ * The ready check a check opened by its kind stands for (author, 2026-12-02, mockup 2В; Fable Ж3): «Уникнення шкоди» by its
+ * attribute (ВП / ІН / ВТР), «Отримання наслідків» by its kind alone — found by kind and attribute, never by the button's name.
+ * @param {{t:string, a?:string}[]} list the engine's ROLL_PRESETS @returns {number|null}
+ */
+export function presetIndexOf(list, type, attr = "") {
+  if (!["dodge", "consq"].includes(type)) return null;
+  const i = (list ?? []).findIndex((p) => p?.t === type && (type !== "dodge" || p.a === attr));
+  return i >= 0 ? i : null;
+}
+
+/**
+ * A result that still waits for the user's action (author, 2026-12-02, mockup 1А; Fable): the dock's button opens the panel as
+ * it was instead of an avoidance over it. An attack or a grenade's failure not dealt (`unfinished`); healing or repair rolled
+ * and not applied (`last.hx` empty); a split damage not sent; an avoidance rolled for another attack and not applied.
+ * @param {{last:object|null, fxDone?:boolean, blast?:boolean, split?:boolean, dodgeOpen?:boolean}} o
+ *   dodgeOpen — `last` is the avoidance sent to a row still open other than the one waiting now
+ */
+export function waitsForAction({ last = null, fxDone = false, blast = false, split = false, dodgeOpen = false } = {}) {
+  if (!last) return false;
+  if (unfinished(last, fxDone, blast) || split) return true;
+  if (TARGET_TYPES.includes(last.type)) return !last.hx;
+  return last.type === "dodge" && dodgeOpen;
+}
+
+/**
+ * «Зробити перевірку» opened again on the same thing keeps its result (author, 2026-12-02; Fable Ж2): an avoidance whose roll was
+ * sent to that very row, still open; the check owed for 0 HP whose roll is the one kept on the character and not yet written.
+ * @param {{preset:object, last:object|null, pend?:{msg:string,row:string}|null, sent?:object|null, rowOpen?:boolean, koTime?:number|null}} o
+ */
+export function samePreset({ preset = {}, last = null, pend = null, sent = null, rowOpen = false, koTime = null } = {}) {
+  if (!last || !preset?.type) return false;
+  if (preset.type === "dodge") return last.type === "dodge" && !!pend && !!sent && sent.msg === pend.msg && sent.row === pend.row
+    && sent.time === last.time && rowOpen;
+  if (preset.type === "consq") return last.type === "consq" && !last.hx && koTime != null && koTime === last.time;
+  return false;
+}

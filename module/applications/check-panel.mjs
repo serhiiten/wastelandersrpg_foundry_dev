@@ -15,15 +15,15 @@ import { attackMode, choiceEmpOnly, damageEffects, dieSides, dieTypes, isDamageE
 import { atkIgnores, atkIgnoreN, applyParts } from "../rules/battle.mjs";
 import { clearTargets, sendBlast, sendDamage, sendEffects, sendSplitDamage } from "./apply-damage.mjs";
 import { chipsLeft, directedHalf, isBlast, spendOne, DIRECTED } from "../rules/grenade-fail.mjs";
-import { keepTargets, presetKey, presetOfWeapon, routeOf, unfinished } from "../rules/check-route.mjs";
+import { keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../rules/check-route.mjs";
 import { clampShare, effectTargetIdle, evenSplit, splitBlock, splitLeft } from "../rules/damage-split.mjs";
 import { offer as fxOffer, effectOf, effectText, toggle as fxToggle, keep as fxKeep, hitFx } from "../rules/attack-effects.mjs";
 import { activeCover, isCoverText } from "../rules/cover.mjs";
 import { koRollFrom } from "../rules/battle-health.mjs";
-import { pendOf, answerPending, openRowOf } from "./pending-attack.mjs";
+import { pendOf, answerPending, openRowOf, waitRowOf } from "./pending-attack.mjs";
 import { waitingNow, providerOf } from "./waiting.mjs";
 import { pickWait } from "../rules/waiting.mjs";
-import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow } from "../rules/dodge.mjs";
+import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow, dodgeTarget } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
 import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, koRollLast, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
 import { checkFlag } from "../rules/gm-move-alert.mjs";
@@ -49,6 +49,17 @@ const sgn = (v) => (v > 0 ? `+${v}` : v < 0 ? `−${Math.abs(v)}` : "0");
 /** Panel state per actor uuid (survives closing the window) */
 const STATES = new Map();
 const OPEN = new Map();
+/**
+ * The avoidance's binding per actor uuid (author, 2026-12-02, idea 1; Fable's verdict): {pend, sent, sending, sendP} — the
+ * attack row bound, the row the last roll was sent to (with its roll's time), the answer on its way. Kept through closing the
+ * panel (the docked panel is a new window each time), lost on F5 as the rest of the panel's state.
+ */
+const DODGE = new Map();
+const dodgeOf = (uuid) => { let d = DODGE.get(uuid); if (!d) DODGE.set(uuid, (d = { pend: null, sent: null, sending: false, sendP: null })); return d; };
+/** The attack's effects picked for a roll (A2), per actor uuid: kept through closing the panel too (Fable: a lost `done`
+ *  offered «Застосувати ефект» twice and unlocked the damage) */
+const FX = new Map();
+const fxBlank = () => ({ time: null, picks: [], one: "", done: "", ally: "" });
 
 /** Buttons whose result goes to chat */
 const CHAT_ON = new Set(["roll", "aspect", "modasp", "sitasp", "nearasp", "dmg", "dmgre", "luck"]);
@@ -152,6 +163,7 @@ Hooks.on("clientSettingChanged", (key) => {
 /** A deleted character takes its open check panels with it (stress test, 2026-11-17: every button of a panel left open
  *  over a deleted actor threw «Actor … does not exist») */
 Hooks.on("deleteActor", (actor) => {
+  DODGE.delete(actor.uuid); FX.delete(actor.uuid);
   OPEN.get(actor.uuid)?.close();
   if (DOCKED?.actor?.id === actor.id) DOCKED.close();
 });
@@ -210,6 +222,13 @@ export function openCheckPanel(actor, preset = {}, { btn = null, pend = null, ro
       OPEN.set(actor.uuid, app);
     }
   }
+  // the same avoidance, or the same check owed for 0 HP, opened again (author, 2026-12-02, idea 1; Fable Ж2): its result
+  // stays as it was (the aspect may still be invoked), nothing preset and nothing rolled again
+  if (Object.keys(preset).length && app.keepsFor(preset, pend)) {
+    if (pend) app.bindPend(pend);
+    app.render({ force: true }).then(() => dockBtn?.classList.toggle("on", dockCheckOpen()));
+    return app;
+  }
   // anything chosen (the sheet's plain button too: its preset starts a new check) over an unfinished result asks first
   if (Object.keys(preset).length && app.hasUnfinished() && !askReplace(btn, actor, preset)) {
     if (btn?.tagName !== "BUTTON") app.replaceNote();
@@ -226,6 +245,40 @@ export function openCheckPanel(actor, preset = {}, { btn = null, pend = null, ro
     if (rollNow) await app.rollNow();
   });
   return app;
+}
+
+/**
+ * A result of this character's panel still waiting for the user's action (author, 2026-12-02, mockup 1А; Fable): an attack or
+ * a grenade's failure not dealt, healing or repair not applied, a split damage not sent, an avoidance rolled for another attack
+ * (not `it`) and not applied. Read from the state kept per character, so a closed panel answers too.
+ */
+function heldAction(actor, it = null) {
+  if (!actor || actor.pustTourDemo) return false;
+  const last = STATES.get(actor.uuid)?.last ?? null;
+  if (!last) return false;
+  const sent = dodgeOf(actor.uuid).sent;
+  const sentRow = sent ? pendOf(game.messages.get(sent.msg))?.rows?.[sent.row] : null;
+  const dodgeOpen = last.type === "dodge" && !!sent && sent.time === last.time && !!sentRow && !rowClosed(sentRow)
+    && !(it?.msg === sent.msg && it?.row === sent.row);
+  const fx = FX.get(actor.uuid), split = SPLIT.get(actor.uuid);
+  return waitsForAction({ last, fxDone: !!fx && fx.time === last.time && !!fx.done, blast: isBlast(last, attackMode(last.skillName, last.attr)),
+    split: !!split && split.time === last.dmg?.time && !split.sent, dodgeOpen });
+}
+
+/**
+ * The dock's «Зробити перевірку» while something waits for the player (author, 2026-12-02, R1 with mockup 1А): the panel opens on
+ * the waiting item, nothing rolled — unless the character's panel holds a result still to act on: then it opens as it was,
+ * the item in the strip over it. Pressed again while it shows the item or that result, it closes.
+ */
+export async function dockPress(it, rect) {
+  if (DOCKED?.rendered) {
+    if (!it || DOCKED.shows(it) || (DOCKED.actor?.uuid === it.actor && heldAction(DOCKED.actor, it))) return DOCKED.close();
+    return providerOf(it)?.open?.(it);
+  }
+  if (!it) return toggleDockCheck(rect);
+  const actor = it.actor ? await fromUuid(it.actor) : null;
+  if (actor && heldAction(actor, it)) return openCheckPanel(actor);
+  return providerOf(it)?.open?.(it);
 }
 
 /** «Замінити?» (П1 1.5): false on the first press (the button turns, or the panel's line shows), true on the second within 3 s */
@@ -292,16 +345,29 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
    * The enemy's attack this avoidance answers (A1; author, 2026-11-20): {msg, row} of its card (pending-attack.mjs). Set by
    * the card's «Уникнути»; an avoidance rolled without it takes the character's newest waiting attack by itself.
    */
-  #pend = null;
-  /** The row the last avoidance roll was sent to, and whether the GM's answer is still on its way (reviewer, 2026-11-21:
-   *  bound at the roll, never by comparing the player's clock with the card's) */
-  #sent = null;
-  #sending = false;
+  /** (kept per character in DODGE: the docked panel is a new window at each opening and shows one character of several) */
+  get #pend() { return dodgeOf(this.actor.uuid).pend; }
+  set #pend(v) { dodgeOf(this.actor.uuid).pend = v; }
+  /** The row the last avoidance roll was sent to, with the roll's time, and whether the GM's answer is still on its way
+   *  (reviewer, 2026-11-21: bound at the roll, never by comparing the player's clock with the card's) */
+  get #sent() { return dodgeOf(this.actor.uuid).sent; }
+  get #sending() { return dodgeOf(this.actor.uuid).sending; }
   /** the verdict on its way to the GM (A1), for an ОД press that must wait for it (П3 3.3) */
-  #sendP = null;
+  get #sendP() { return dodgeOf(this.actor.uuid).sendP; }
   bindPend(b) { this.#pend = b?.msg && b?.row ? { msg: b.msg, row: b.row } : null; return this; }
-  /** The card's «Уникнути» may roll for this row now (not while its roll is already sent) */
-  rollsFor(b) { return dodgeRollsNow(this.#sent, b?.msg, b?.row); }
+  /** The card's «Уникнути» may roll for this row now (not while its roll is already sent and still the panel's result) */
+  rollsFor(b) { const { L } = evaluate(this.actor); return dodgeRollsNow(this.#sent, b?.msg, b?.row, this.#load(L).last ?? null); }
+  /**
+   * Opened again on the same thing (author, 2026-12-02; Fable Ж2): the avoidance sent to this very row, still open, or the check
+   * owed for 0 HP whose kept roll is the panel's — its result stays, nothing is preset
+   */
+  keepsFor(preset, pend) {
+    if (this.actor.pustTourDemo) return false;
+    const { L } = evaluate(this.actor);
+    const last = this.#load(L).last ?? null;
+    const row = pend ? pendOf(game.messages.get(pend.msg))?.rows?.[pend.row] : null;
+    return samePreset({ preset, last, pend, sent: this.#sent, rowOpen: !!row && !rowClosed(row), koTime: koRollLast(this.actor)?.time ?? null });
+  }
   /** «Кинути перевірку» pressed by the attack card's «Уникнути» (author, 2026-12-01): the set-up folds, the result in view */
   async rollNow() {
     this.#setupOpen = false;
@@ -313,8 +379,6 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     this.#save(L);
     await this.#run("click", { tagName: "BUTTON", dataset: { r: "roll" } });
   }
-  /** The bound attack and the verdict sent belong to the character shown: both go when the dock shows another one */
-  dropPend() { this.#pend = null; this.#sent = null; }
   /** The panel shows this waiting item: «Уникнення шкоди» bound to its row (the dock's button closes it then, R1) */
   shows(it) {
     const { L } = evaluate(this.actor);
@@ -378,7 +442,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const what = `${esc(pend.srcName || "Ворог")} атакує: <b>${tot}</b> шкоди${pend.half ? " (½ з ефекту)" : ""}`;
     let tail = "";
     // a roll made after the attack that never reached the card (the GM didn't answer): sent again, not rolled again
-    const sent = R.last?.type === "dodge" && this.#sent?.msg === p.msg?.id && this.#sent?.row === id;
+    const sent = R.last?.type === "dodge" && this.#sent?.msg === p.msg?.id && this.#sent?.row === id && this.#sent?.time === R.last.time;
     if (row.status === "wait" && sent && this.#sending) tail = `<span class="pust-pendbar-st">Кидок надіслано Доглядачу…</span>`;
     else if (row.status === "wait" && sent) tail = `<button type="button" class="btn rust pust-pendbar-go" data-pend-send>Надіслати результат ще раз</button><span class="pust-pendbar-st">Доглядач ще не отримав твій кидок.</span>`;
     // «Повністю» here too (author, 2026-12-02, R2): the full damage without rolling, while no roll is on its way (Fable 8)
@@ -458,7 +522,10 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // the pressed ready check (П1 1.3): a ready check by itself, a weapon / grenade by its kind; an attribute or skill — none
     if (Object.keys(p).length) {
       const wi = p.weapon != null && st.weapons[+p.weapon] ? presetOfWeapon(L.weaponKind({ key: `w${p.weapon}`, w: st.weapons[+p.weapon] })) : null;
-      const k = p.r ? pickedKey(L, p.r, p.v) : wi != null ? pickedKey(L, "preset", wi) : p.other != null && st.other[+p.other] ? pickedKey(L, "preset", presetOfWeapon("grenade")) : null;
+      // an avoidance or «Отримання наслідків» opened by the attack card, the dock or the strip: its ready check by kind and
+      // attribute (author, 2026-12-02, mockup 2В; Fable Ж3)
+      const ti = presetIndexOf(L.ROLL_PRESETS, p.type, p.attr ?? R.attr);
+      const k = p.r ? pickedKey(L, p.r, p.v) : wi != null ? pickedKey(L, "preset", wi) : p.other != null && st.other[+p.other] ? pickedKey(L, "preset", presetOfWeapon("grenade")) : ti != null ? pickedKey(L, "preset", ti) : null;
       PICKED.set(this.actor.uuid, k);
     }
     if (Object.keys(p).length) {
@@ -473,14 +540,15 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
    * the result's limits; «+2» / «+1d6» are the engine's own options (R.dmgOpt), the others live here a roll (`time`). The
    * states and «ігноруєш броню» go with the damage; on 10–14 without the perk an effect replaces it («Застосувати ефект»).
    */
-  #fx = { time: null, picks: [], one: "", done: "", ally: "" };
+  get #fx() { let f = FX.get(this.actor.uuid); if (!f) FX.set(this.actor.uuid, (f = fxBlank())); return f; }
+  set #fx(v) { FX.set(this.actor.uuid, v); }
   #fxOf = null;
   #fxNow(L, st) {
     const last = L.R.last;
     if (!last || last.type !== "attack") return null;
     const mode = attackMode(last.skillName, last.attr);
     const of = fxOffer({ mode, verdict: last.verdict, perks: compute(st).allPerks });
-    if (this.#fx.time !== last.time) this.#fx = { time: last.time, picks: [], one: "", done: "", ally: "" };
+    if (this.#fx.time !== last.time) this.#fx = { ...fxBlank(), time: last.time };
     // the engine's «+2» / «+1d6» as picks, in the order kept here
     const opt = L.R.dmgOpt || {};
     let picks = this.#fx.picks.filter((k) => (k === "plus2" ? opt.norm2 : k === "plus1d6" ? opt.crit : true));
@@ -1167,9 +1235,13 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       else typeGrp.insertAdjacentHTML("beforebegin", row);
     }
     // the pressed ready check (author, 2026-11-22, П1 1.3): a steel plate with amber text, as in «Стандартні дії»
-    const pk = PICKED.get(this.actor.uuid);
+    // while the check is an avoidance or «Отримання наслідків», its ready check stays lit whatever opened it, also after «Інша
+    // перевірка» (author, 2026-12-02, mockup 2В): by the kind and the attribute it will roll
+    const { L: kL } = evaluate(this.actor);
+    const kR = this.#load(kL);
+    const ki = presetIndexOf(kL.ROLL_PRESETS, kR.type, kR.attr);
+    const pk = ki != null ? pickedKey(kL, "preset", ki) : PICKED.get(this.actor.uuid);
     if (pk) {
-      const { L: kL } = evaluate(this.actor);
       root.querySelectorAll('button[data-r="preset"], button[data-r="xpreset"]').forEach((b) => {
         const on = pickedKey(kL, b.dataset.r, b.dataset.v) === pk;
         b.classList.toggle("on", on);
@@ -1390,8 +1462,18 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const nl = out.R.last, ol = out.before.last;
     const dodged = nl?.type === "dodge" && (nl.time !== ol?.time || nl.verdict !== ol?.verdict);
     const fresh = dodged && nl.time !== ol?.time; // a new roll (not an aspect invoked on the last one) may answer a newer attack
-    const target = dodged ? this.#pendNow(out.R, fresh) : null;
-    if (target?.row && !rowClosed(target.row)) { this.#sent = { ...this.#pend, time: nl.time }; this.#sending = true; }
+    // the row it answers (Fable Б3 / Ж1, 2026-12-02): a new roll only a row still waiting (never a row rolled already); the
+    // same roll changed by an aspect or «Щасливець» the row it was sent to
+    let target = null;
+    if (dodged) {
+      const b = this.#pend ? pendOf(game.messages.get(this.#pend.msg))?.rows?.[this.#pend.row] : null;
+      const to = dodgeTarget({ fresh, time: nl.time, sent: this.#sent, waiting: fresh ? waitRowOf(this.actor.uuid) : null,
+        bound: b && b.actor === this.actor.uuid ? { ...this.#pend, status: b.status } : null });
+      const row = to ? pendOf(game.messages.get(to.msg))?.rows?.[to.row] : null;
+      if (to && row && !rowClosed(row)) { this.#pend = to; target = { row }; }
+    }
+    const dg = dodgeOf(this.actor.uuid), panelActor = this.actor;
+    if (target) { dg.sent = { ...this.#pend, time: nl.time }; dg.sending = true; }
     const deal = kind === "click" && key === "dmg";
     if (deal) await this.render(); // the damage to deal (#apply) is made by the render
     else this.render();
@@ -1399,13 +1481,14 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (deal) await waitDice(msg); // the damage is dealt once the 3D dice have landed (author, 2026-11-19)
     // an avoidance answering an enemy's attack (A1): its verdict goes to the card once the dice have landed; an aspect invoked
     // after it sends the new one (15+ closes the row by itself, author 2026-11-20)
-    if (this.#sending && this.#sent) {
-      const to = this.#sent;
-      this.#sendP = (async () => {
-        try { await waitDice(msg); await answerPending(to.msg, to.row, { op: "rolled", verdict: nl.verdict }); }
-        finally { this.#sending = false; if (this.rendered) this.render(); }
+    if (target && dg.sending && dg.sent) {
+      const to = dg.sent;
+      // kept with the character (Fable Б3): a panel opened again meanwhile waits for it and shows its end too
+      dg.sendP = (async () => {
+        try { await waitDice(msg); await answerPending(to.msg, to.row, { op: "rolled", verdict: nl.verdict, same: !fresh }); }
+        finally { dg.sending = false; redrawPanels(panelActor); if (this.rendered) this.render(); }
       })();
-      await this.#sendP;
+      await dg.sendP;
     }
     // П3 3.3 (author, 2026-11-22): with «ОД за невдачу нараховується само» off, the ОД button of a failed avoidance accepts
     // the failure — the waiting attack's full damage lands, as «Отримати повну шкоду» would
@@ -1619,8 +1702,7 @@ class DockedCheckPanel extends CheckPanel {
       const a = game.actors.get(ev.target.value);
       if (!a) return;
       dockActorId = a.id;
-      this.actor = a;
-      this.dropPend(); // the other character's waiting attack is not this one's (П3 live check, 2026-11-22)
+      this.actor = a; // the binding and the roll sent are kept per character (DODGE): nothing to drop (Fable Б1, 2026-12-02)
       this.render();
     });
     requestAnimationFrame(() => this.stick());

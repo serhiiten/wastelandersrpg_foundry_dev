@@ -176,6 +176,16 @@ export function openRowOf(actorUuid) {
   return null;
 }
 
+/** The newest row of an actor still waiting for its avoidance roll (never one rolled already): what a new roll answers when its
+ *  own row is no longer waiting (Fable Ж1, 2026-12-02) */
+export function waitRowOf(actorUuid) {
+  for (const m of openCards()) {
+    const hit = openRows(pendOf(m)).find(([, r]) => r.actor === actorUuid && r.status === "wait");
+    if (hit) return { msg: m.id, row: hit[0] };
+  }
+  return null;
+}
+
 /** The rows on the card (renderChatMessageHTML): each viewer gets the buttons that are theirs */
 export function renderPending(message, html) {
   const pend = pendOf(message);

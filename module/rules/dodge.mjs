@@ -60,8 +60,9 @@ export function pendRows(targets) {
 /**
  * What an answer does to a row (the GM's side checks it before acting).
  * @param {object} row
- * @param {{op:"rolled"|"apply"|"take"|"gm"|"cancel", verdict?:number}} a
- *   rolled — the avoidance rolled (or its verdict changed by an aspect); 15+ closes the row at once (author: «15+ саме»);
+ * @param {{op:"rolled"|"apply"|"take"|"gm"|"cancel", verdict?:number, same?:boolean}} a
+ *   rolled — the avoidance rolled; 15+ closes the row at once (author: «15+ саме»); over a row already rolled only with
+ *            `same` (the same roll, its verdict changed by an aspect or «Щасливець»);
  *   apply  — the player's button after the roll: the rolled verdict's result;
  *   take   — the player takes the damage without rolling; gm — the GM's «Без уникнення»; cancel — nothing dealt
  * @returns {{row:object, deal:null|"full"|"half"}|null} null: the answer doesn't fit the row (closed, no roll yet…)
@@ -72,6 +73,9 @@ export function answerRow(row, a) {
   switch (a?.op) {
     case "rolled": {
       if (v == null) return null;
+      // a roll already answered takes only its own roll again, changed by an aspect or «Щасливець» (`same`); a new roll never
+      // rerolls it (Fable Ж1, 2026-12-02: «Інша перевірка» → «Кинути перевірку» used to overwrite the rolled verdict)
+      if (row.status === "rolled" && !a.same) return null;
       const out = dodgeOutcome(v);
       if (out === "none") return { row: { ...row, status: "none", verdict: v, by: "dodge" }, deal: null };
       return { row: { ...row, status: "rolled", verdict: v, by: "dodge" }, deal: null };
@@ -145,4 +149,21 @@ export function aspectSettles(prev, next) {
  * GM hasn't answered yet, or the answer was lost: the panel offers «Надіслати результат ще раз» instead).
  * @param {{msg:string,row:string}|null} sent the row the panel's last avoidance went to @param {string} msg @param {string} row
  */
-export const dodgeRollsNow = (sent, msg, row) => !(sent && sent.msg === msg && sent.row === row);
+export const dodgeRollsNow = (sent, msg, row, last = undefined) => !(sent && sent.msg === msg && sent.row === row
+  // the roll sent is still the panel's result (Fable Б2, 2026-12-02: the record outlives the panel; another check rolled
+  // since leaves nothing to send again)
+  && (last === undefined || (last?.type === "dodge" && last.time === sent.time)));
+
+/**
+ * The row an avoidance roll answers (Fable Б3 / Ж1, 2026-12-02). A new roll answers only a row still waiting: the bound one,
+ * else the character's newest waiting row, else none (a rolled row is never rolled again). The same roll changed (an aspect,
+ * «Щасливець») answers the row it was sent to, never another one.
+ * @param {{fresh:boolean, time:number, bound:{msg:string,row:string,status:string}|null, sent:{msg:string,row:string,time:number}|null,
+ *   waiting:{msg:string,row:string}|null}} o  `waiting` — the character's newest row with the status «wait»
+ * @returns {{msg:string,row:string}|null}
+ */
+export function dodgeTarget({ fresh = false, time = null, bound = null, sent = null, waiting = null } = {}) {
+  if (!fresh) return sent && sent.time === time ? { msg: sent.msg, row: sent.row } : null;
+  if (bound?.status === "wait") return { msg: bound.msg, row: bound.row };
+  return waiting ? { msg: waiting.msg, row: waiting.row } : null;
+}

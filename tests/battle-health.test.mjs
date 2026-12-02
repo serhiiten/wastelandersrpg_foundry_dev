@@ -308,6 +308,10 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   ok(!H.koRollFrom(st, { type: "consq", verdict: 2, time: 150, hx: "Легкий наслідок «…» записано." }), "koRollFrom: a written roll never answers the next check");
   ok(!H.koRollFrom(st, { type: "consq", verdict: 2, time: 150 }), "koRollFrom: nor without its mark, when not fresh");
   eq(st.ko, { need: { n: 1, at: 100, scene: 3 } }, "koRollFrom: the second check still waits for its roll");
+  // author, 2026-12-02: a new roll never replaces the check's roll made and not written
+  H.koRollFrom(st, { type: "consq", verdict: 0, time: 200 }, { fresh: true });
+  ok(!H.koRollFrom(st, { type: "consq", verdict: 3, time: 210 }, { fresh: true }) && st.ko.roll.v === 0 && st.ko.roll.at === 200, "koRollFrom: a second roll doesn't replace the first");
+  ok(H.koRollFrom(st, { type: "consq", verdict: 1, time: 200 }) && st.ko.roll.v === 1, "koRollFrom: the first, raised by an aspect, still updates");
 }
 {
   // «Медична допомога» writing a light consequence doesn't answer the owed check (Fable 2: koDone lives in consqWrite only)

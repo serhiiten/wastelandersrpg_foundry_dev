@@ -1,6 +1,8 @@
 // The check panel's small rules (author, 2026-11-22, package П1; module/rules/check-route.mjs).
 // Run: node tests/check-route.test.mjs
-import { keepTargets, presetKey, presetOfWeapon, routeOf, unfinished } from "../module/rules/check-route.mjs";
+import { keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../module/rules/check-route.mjs";
+import * as Core from "../module/rules/core.mjs";
+import { createLogic } from "../module/rules/logic.mjs";
 
 let failures = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { failures++; console.log("FAIL " + m); } };
@@ -43,6 +45,44 @@ ok(unfinished(atk(0), false, true), "grenade failure, nothing thrown → unfinis
 ok(!unfinished(atk(0, { dmg: { key: "o0" } }), false, true), "grenade failure thrown → finished");
 ok(!unfinished(atk(0, { fuh: "Витрачено: Граната." }), false, true), "grenade failure written off by «Фух» → finished");
 ok(!keepTargets(atk(0), false, true), "grenade failure → targets cleared (its zone, not the targets)");
+
+// 2026-12-02 (mockup 2В; Fable Ж3): the ready check of an avoidance / the check owed, by kind and attribute, on the real list
+{
+  Core.setRandom(Core.mulberry32(1));
+  const L = createLogic({ st: Core.rollCharacter(null), ui: {} });
+  const P = L.ROLL_PRESETS;
+  ok(P[presetIndexOf(P, "dodge", "VP")]?.l === "ВП — фізична шкода", "dodge ВП → «ВП — фізична шкода»");
+  ok(P[presetIndexOf(P, "dodge", "IN")]?.l === "ІН — психічна шкода", "dodge ІН → «ІН — психічна шкода»");
+  ok(P[presetIndexOf(P, "dodge", "VTR")]?.l === "ВТР — отрута, радіація", "dodge ВТР → «ВТР — отрута, радіація»");
+  ok(P[presetIndexOf(P, "consq", "VTR")]?.l === "Отримання наслідків", "consq → «Отримання наслідків», any attribute");
+  ok(presetIndexOf(P, "dodge", "SPR") === null, "dodge on СПР: no ready check");
+  ok(presetIndexOf(P, "attack", "SPR") === null && presetIndexOf(P, "gen", "VP") === null, "other kinds: none");
+}
+
+// 2026-12-02 (mockup 1А; Fable): a result still waiting for the user's action
+ok(!waitsForAction({ last: null }), "nothing rolled: nothing held");
+ok(waitsForAction({ last: atk(1) }), "an attack's damage not rolled: held");
+ok(!waitsForAction({ last: atk(1, { dmg: { total: 5 } }) }), "its damage dealt: not held");
+ok(waitsForAction({ last: atk(1, { dmg: { total: 5 } }), split: true }), "a split not sent: held");
+ok(waitsForAction({ last: { type: "med", verdict: 2, time: 1 } }), "healing not applied: held");
+ok(!waitsForAction({ last: { type: "med", verdict: 2, time: 1, hx: "Вилікувано." } }), "healing applied: not held");
+ok(waitsForAction({ last: { type: "dodge", verdict: 1, time: 1 }, dodgeOpen: true }), "an avoidance of another open row: held");
+ok(!waitsForAction({ last: { type: "dodge", verdict: 1, time: 1 } }), "an avoidance done (or of the item itself): not held");
+ok(!waitsForAction({ last: { type: "gen", verdict: 1, time: 1 } }), "a plain check: not held");
+
+// 2026-12-02 (idea 1; Fable Ж2): the same avoidance / check owed opened again keeps its result
+const dl = { type: "dodge", verdict: 1, time: 7 }, pend = { msg: "m", row: "r0" };
+ok(samePreset({ preset: { type: "dodge", attr: "VP" }, last: dl, pend, sent: { ...pend, time: 7 }, rowOpen: true }), "the avoidance sent to this open row: same");
+ok(!samePreset({ preset: { type: "dodge" }, last: dl, pend, sent: { ...pend, time: 7 }, rowOpen: false }), "its row closed: a new one");
+ok(!samePreset({ preset: { type: "dodge" }, last: dl, pend, sent: { ...pend, time: 6 }, rowOpen: true }), "an older roll sent: a new one");
+ok(!samePreset({ preset: { type: "dodge" }, last: dl, pend: { msg: "m", row: "r1" }, sent: { ...pend, time: 7 }, rowOpen: true }), "another row: a new one");
+ok(!samePreset({ preset: { type: "dodge" }, last: dl, pend, sent: null, rowOpen: true }), "never sent: a new one");
+ok(!samePreset({ preset: { type: "dodge" }, last: { type: "attack", verdict: 1, time: 7 }, pend, sent: { ...pend, time: 7 }, rowOpen: true }), "another check in the panel: a new one");
+ok(samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, time: 5 }, koTime: 5 }), "the check owed, its kept roll: same");
+ok(!samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, time: 5, hx: "Записано." }, koTime: 5 }), "written already: a new one");
+ok(!samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, time: 5 }, koTime: null }), "nothing kept (a second fall): a new one");
+ok(!samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, time: 5 }, koTime: 4 }), "another roll kept: a new one");
+ok(!samePreset({ preset: { attr: "VP" }, last: dl }), "a sheet's attribute: never the same");
 
 console.log(failures ? `check-route: ${failures} of ${checks} FAILED` : `check-route: all ${checks} passed`);
 process.exit(failures ? 1 : 0);

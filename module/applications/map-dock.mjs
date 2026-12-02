@@ -22,7 +22,7 @@ import { fateActors, fateInfo, fatePickList, luckCaravan, rollDice, rollFate } f
 import { mountCounters } from "./game-counters.mjs";
 import * as G from "../rules/game-counters.mjs";
 import { postChat } from "./chat.mjs";
-import { postTerminalRoll, toggleDockCheck, placeDockCheck, dockCheckOpen, dockShows } from "./check-panel.mjs";
+import { postTerminalRoll, placeDockCheck, dockCheckOpen, dockPress } from "./check-panel.mjs";
 import { waitingNow, providerOf } from "./waiting.mjs";
 import { dockLine } from "../rules/waiting.mjs";
 import { battleFromTravel, startTravelBattle } from "./terminal.mjs";
@@ -714,11 +714,10 @@ export function renderMapDock() {
     if (chk) {
       syncCheckButton();
       chk.addEventListener("click", async () => {
-        // something waits for the player (author, 2026-12-02, R1): the panel opens on the newest one, nothing rolled; pressed
-        // again while it shows that one, it closes as before
+        // something waits for the player (author, 2026-12-02, R1): the panel opens on the newest one, nothing rolled — or as it
+        // was, while it holds a result still to act on (mockup 1А); pressed again while it shows that, it closes as before
         const it = game.user.isGM ? null : waitingNow()[0];
-        if (it && !dockShows(it)) await providerOf(it)?.open?.(it);
-        else await toggleDockCheck(chk.getBoundingClientRect()); // opens under the button
+        await dockPress(it, chk.getBoundingClientRect()); // opens under the button
         chk.classList.toggle("on", dockCheckOpen());
       });
     }

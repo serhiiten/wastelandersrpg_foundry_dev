@@ -214,7 +214,8 @@ export function koClear(st) {
  * The roll of «Отримання наслідків» follows the owed check (Fable 3: one source of the verdict for the block and the write).
  * Without comparing clocks of two machines (the reviewer: the fall is timed by the GM, the roll by the player): the roll
  * just made by this action (`fresh`) is the check's, and later the same roll again (`at` kept) when an aspect changes its
- * verdict. An older roll — written already, or made before the fall — never comes back. Mutates `st`.
+ * verdict. An older roll — written already, or made before the fall — never comes back; a new roll never replaces the
+ * check's roll made and not yet written (author, 2026-12-02). Mutates `st`.
  * @returns {boolean} changed
  */
 export function koRollFrom(st, last, { fresh = false } = {}) {
@@ -222,6 +223,8 @@ export function koRollFrom(st, last, { fresh = false } = {}) {
   if (!o || last?.type !== "consq" || last.hx) return false;
   const v = int(last.verdict), at = int(last.time);
   if (!fresh && o.roll?.at !== at) return false;
+  // a new roll never replaces the check's roll already made and not written (author, 2026-12-02: as an avoidance's)
+  if (fresh && o.roll && o.roll.at !== at) return false;
   if (o.roll && o.roll.v === v && o.roll.at === at) return false;
   st.ko = { ...st.ko, roll: { v, at } };
   return true;
