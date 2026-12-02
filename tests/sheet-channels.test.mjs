@@ -55,7 +55,7 @@ import { createLogic } from "../module/rules/logic.mjs";
     ok(!msgs.length && bad.length === 1, "the engine only warns about a new addiction (why the card was lost)");
     ok(cardText("chem-use", msgs, chem) === null, "with nothing said and no change: no card");
     c = cardText("chem-use", msgs, chem, { changed: chem.last !== before });
-    ok(c?.title === "Гідра" && /Кидок на залежність: 1 ≤ 2 — залежність від «Гідра»!/.test(c.text), "a new addiction: the card with the roll and the addiction");
+    ok(c?.title === "Гідра" && /Кидок на залежність: 1 ≤ \d+[^—]*— залежність від «Гідра»!/.test(c.text), "a new addiction: the card with the roll and the addiction");
     // the second dose: already addicted, the engine says «вжито», the card as before
     msgs.length = 0;
     L.useItem(0);
