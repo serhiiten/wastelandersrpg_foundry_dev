@@ -42,6 +42,21 @@ function pcCard(giver, key, target, last) {
   return `<div class="pust-chat pust-dmgapply pust-healapply"><div class="pust-da-hd"><i class="fa-solid fa-syringe"></i><span class="pust-da-title">${esc(key)}: ${esc(giver)} → ${esc(target)}</span></div><div class="pust-da-text">${esc(text)}</div></div>`;
 }
 
+/** «На ціль» with Гідра / Меланжева кислота: the target's consequence (the texts of mockup Б, author 2026-12-02); null — cancelled */
+async function pickTargetCons(key, slots) {
+  const list = slots.map((x, j) => `<label class="pust-fh-opt"><input type="radio" name="cons" value="${esc(x.v)}"${j === 0 ? " checked" : ""}> ${esc(x.n)}</label>`).join("");
+  const r = await foundry.applications.api.DialogV2.wait({
+    window: { title: `${key}: який наслідок вилікувати?` },
+    content: `<div class="pust-fh-pick">${list}</div>`,
+    buttons: [
+      { action: "ok", label: "Вилікувати", default: true, callback: (ev, btn) => btn.form?.elements?.cons?.value ?? null },
+      { action: "cancel", label: "Скасувати" },
+    ],
+    rejectClose: false,
+  });
+  return r === "cancel" ? null : r;
+}
+
 /** The target's side for a player character (whoever writes it: the user or the GM) */
 async function applyOnPc(targetUuid, row, giver, def) {
   const actor = await fromUuid(targetUuid);
@@ -93,6 +108,18 @@ export async function useOnTarget(giverActor, i) {
   }
   const canWrite = game.user.isGM || target.isOwner;
   if (!canWrite && !game.users.activeGM) { warn("Дозу на чужу ціль застосовує Доглядач, а його зараз немає в грі."); return false; }
+  // Гідра / Меланжева кислота on a character: which of the TARGET's untreated consequences (author, 2026-12-02; the giver's own
+  // choice in the row is about the giver's slots and never travels); none — the dose still goes (addiction), one — no window
+  if (D.fastHeal && target.type === "character") {
+    const tst = readState(target);
+    const slots = createLogic({ st: tst, toast: () => {} }).fastHealOptions(null)?.filter((x) => x.v) || [];
+    if (slots.length === 1) row.cons = slots[0].v;
+    else if (slots.length > 1) {
+      const k = await pickTargetCons(key, slots);
+      if (!slots.some((x) => x.v === k)) return false;
+      row.cons = k;
+    }
+  }
   const giver = giverActor.name;
   const def = OFFICIAL_DRUGS.has(key) ? undefined : JSON.parse(JSON.stringify(D));
 

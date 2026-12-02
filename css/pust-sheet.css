@@ -2060,3 +2060,9 @@
 .pust-compact > .pust-block > h3 { margin-bottom: 2px !important; }
 .pust-compact .pust-cmp-prows { margin-top: 0; }
 .pust-compact .pust-ccmp-sum { margin-bottom: 4px; }
+/* Гідра / Меланжева кислота: the list «який наслідок» (mockup А, author 2026-12-02); long names shorten instead of widening the row */
+.pust-gc-acts > .pust-gf2:has(> select.pust-fhsel) { flex: 1 1 220px; min-width: 0; }
+select.pust-fhsel { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+/* «На ціль» with Гідра: the window that picks the target's consequence */
+.pust-fh-pick { display: grid; gap: 6px; padding: 4px 0; }
+.pust-fh-opt { display: flex; align-items: center; gap: 6px; }

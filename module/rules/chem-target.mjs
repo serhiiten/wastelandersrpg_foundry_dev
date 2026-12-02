@@ -81,12 +81,13 @@ export function spendDose(st, i) {
  * Uses a copy of the row on a character state with the rules engine of that character.
  * @param {object} st  the target's state
  * @param {object} L   its logic (createLogic)
- * @param {{n:string, attr?:string}} row
+ * @param {{n:string, attr?:string, cons?:string}} row
  * @returns {boolean} the engine took the dose (a refusal leaves the row in place — it toasts why)
  */
 export function useCopyOn(st, L, row) {
   const copy = { n: row.n, q: "1", note: "" };
   if (row.attr) copy.attr = row.attr;
+  if (row.cons) copy.cons = row.cons; // Гідра / Меланжева кислота: the target's slot, chosen by the app layer
   st.other = st.other || [];
   st.other.push(copy);
   const idx = st.other.length - 1;

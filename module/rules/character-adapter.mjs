@@ -268,6 +268,8 @@ export function actorToState(actor, { portrait = null, withIds = false } = {}) {
 
   st.cons = Object.fromEntries(Object.entries(CONS).map(([k, f]) => [k, s.consequences?.[f] || ""]));
   st.consT = Object.fromEntries(Object.entries(CONS).map(([k, f]) => [k, !!s.consequences?.treated?.[f]]));
+  // an untreated slot keeps no countdown stamp: a new tick counts afresh, without Гідра's fast mark (Fable, 2026-12-02)
+  if (st.consAt) for (const k of Object.keys(st.consAt)) if (!st.consT[k]) delete st.consAt[k];
   st.hpRed = int(s.hp?.reduction);
   st.sit = (s.situational || []).map((a) => ({ t: a.name, inv: int(a.invoked) }));
   st.hpMaxOv = blankNum(int(s.hp?.bonus));

@@ -355,11 +355,14 @@ export function buildView(st, d, L, ui = {}) {
       booster: D?.booster && !/\(/.test(o.n || "")
         ? [{ v: "", n: "атрибут…", sel: !o.attr }].concat(ATTRS.filter((A) => A.k !== "UDCH").map((A) => ({ v: A.k, n: A.s, sel: o.attr === A.k })))
         : null,
+      // Гідра / Меланжева кислота: which untreated consequence it heals (mockup А, author 2026-12-02)
+      fastHeal: D?.fastHeal ? L.fastHealOptions?.(o, d) || null : null,
+      fastHealLabel: D?.fastHeal ? L.fastHealLabel?.(D, key) || "" : "",
       treat: !!(D && (D.heal || D.superHeal) && consL && !st.consT?.l),
       desc: D?.d || "", // the drug's description (the compact sheet shows it; author, 2026-11-17)
       atk: expl.has(i), atkD: expl.get(i) || "", // a grenade / explosive: «Атака» with it (СПР + Техніка)
     };
-    row.hasActs = row.usable || row.power || !!row.booster || row.treat; // «Вжити» and the rest take the end of the note's column
+    row.hasActs = row.usable || row.power || !!row.booster || !!row.fastHeal || row.treat; // «Вжити» and the rest take the end of the note's column
     // the card's stripe by the kind of thing (author, 2026-11-15): chems, explosives, power cells, everything else
     row.kind = row.usable || row.booster || row.treat ? "chem" : row.power ? "power" : /гранат|динаміт|вибухівк|\bміна\b|\bміни\b/i.test(`${o.n} ${o.note}`) ? "boom" : "gear";
     return row;

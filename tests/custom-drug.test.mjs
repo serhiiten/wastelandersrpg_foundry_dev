@@ -243,6 +243,14 @@ for (const n of [1, 2, 3]) {
   const s5 = setup(R([{ k: "stim" }, { k: "hp1" }]));
   s5.L.useItem(0);
   eq(s5.st.other[0].q, "8", "stimpak + temporary HP is taken at full HP");
+  // the effect of Гідра heals a consequence (fastHeal; author, 2026-12-02): taken at full HP, and with no consequence at all
+  const s6 = setup(R([{ k: "stim" }, { k: "hydra" }]));
+  s6.st.cons = { l: "", m: "вивих", m2: "", h: "" };
+  s6.L.useItem(0);
+  eq([s6.st.other[0].q, !!s6.st.consAt?.m?.fast], ["8", true], "stimpak + hydra is taken at full HP and heals the moderate one");
+  const s7 = setup(R([{ k: "attr", attr: "SL" }, { k: "hydra" }]));
+  s7.L.useItem(0);
+  eq(s7.st.other[0].q, "8", "attribute + hydra with no consequence: taken (the attribute, the addiction roll)");
 }
 
 // ---- the reminders ----
@@ -251,7 +259,7 @@ for (const n of [1, 2, 3]) {
   const { L } = setup(R([{ k: "perkC", perk: pk }, { k: "hydra" }, { k: "adrenalin" }, { k: "armor" }]));
   L.useItem(0);
   const last = L.chem().last;
-  ok(last.includes(pk) && /Гідра/.test(last) && /Адреналін/.test(last), "the log carries the perk's and the others' reminders");
+  ok(last.includes(pk) && /Немає наслідку, який могла б вилікувати/.test(last) && /Адреналін/.test(last), "the log carries the perk's and the others' reminders, hydra's own line");
   const s2 = setup(R([{ k: "armor" }], [{ k: "consH" }]));
   s2.L.useItem(0);
   ok(/тяжкий ментальний чи фізичний наслідок/.test(s2.L.chem().last), "the consequence reminder");
