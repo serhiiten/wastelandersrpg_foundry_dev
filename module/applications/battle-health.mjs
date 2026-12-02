@@ -13,7 +13,7 @@ import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { compute, drugOf } from "../rules/core.mjs";
 import { chatType } from "../rules/battle.mjs";
-import { consqPlan, writeConsq, answerConsq, koOwed, koGiver, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
+import { consqPlan, writeConsq, answerConsq, koOwed, koGiver, koLate, wakeLabel, medLimit, medFormula, nextMark, nearbyInvokes, spendOne, zeroInvokes, SLOT_NAME, healCost, payHeal, treatPlan, treatSlots, applyTreat, healLanded } from "../rules/battle-health.mjs";
 import { waitDice } from "../helpers/dice-rolls.mjs";
 import { isCoverText } from "../rules/cover.mjs";
 import { postSupIfChanged, supSnap, fdOf, noteKoFate, postFateChange } from "./fate-card.mjs";
@@ -166,17 +166,17 @@ export function consqOffer(actor, last) {
   if (!last || last.type !== "consq") return null;
   const st = readState(actor);
   const plan = consqPlan(last.verdict, st.cons, compute(st).medSlots);
-  return { plan, cons: st.cons };
+  return { plan, cons: st.cons, late: koLate(st) };
 }
 
 /** The block under the verdict (mockup А, author 2026-11-21). `done`: what was written for this roll */
 export function consqHtml(o, done = "") {
   if (!o) return "";
-  const { plan, cons } = o;
+  const { plan, cons, late = false } = o;
   if (done) return `<div class="pust-hx done"><h4>Записати наслідок</h4><p class="rhint">${esc(done)}</p></div>`;
   if (plan.kind === "wake") {
     return `<div class="pust-hx"><h4>Без наслідків</h4><p class="rhint">Персонаж вибуває зі сцени, але наприкінці неї опритомнює з 1 ОЗ.</p>`
-      + `<button type="button" class="btn rust" data-hx="wake"><i class="fa-solid fa-bed-pulse"></i>Опритомніти з 1 ОЗ у кінці сцени</button></div>`;
+      + `<button type="button" class="btn rust" data-hx="wake"><i class="fa-solid fa-bed-pulse"></i>${wakeLabel(late)}</button></div>`;
   }
   const slot = plan.kind === "doomed"
     ? `Слот ${SLOT_NAME[plan.want]} зайнятий, вільних важчих немає: <b>персонаж приречений</b> і наприкінці сцени помре.`

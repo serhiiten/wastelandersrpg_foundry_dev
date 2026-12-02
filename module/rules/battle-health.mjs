@@ -227,6 +227,12 @@ export function koRollFrom(st, last, { fresh = false } = {}) {
   return true;
 }
 
+/** The scene of the fall owed has ended already (its 19+ wakes the character at once): `chem.sceneAbs` past `need.scene` */
+export const koLate = (st) => { const o = koOwed(st?.ko); return !!o && int(st?.chem?.sceneAbs) > o.scene; };
+
+/** The 19+ button of «Записати наслідок»: «у кінці сцени» only while that scene goes on (dispatcher, 2026-12-02) */
+export const wakeLabel = (late) => (late ? "Опритомніти з 1 ОЗ" : "Опритомніти з 1 ОЗ у кінці сцени");
+
 /**
  * «Записати наслідок» of «Отримання наслідків» on the character's state (A6 and the check owed for a fall): the plan
  * written (writeConsq), the owed check answered (koDone; Fable 2: here, never in writeConsq, which «Медична допомога»
@@ -236,7 +242,7 @@ export function koRollFrom(st, last, { fresh = false } = {}) {
 export function answerConsq(st, plan, name, hpNow) {
   const owed = koOwed(st.ko);
   let out;
-  if (owed && plan.kind === "wake" && int(st.chem?.sceneAbs) > owed.scene) {
+  if (owed && plan.kind === "wake" && koLate(st)) {
     if (int(hpNow) <= 0) { st.hpCur = "1"; out = { ok: true, msg: "Сцена вже скінчилася: персонаж опритомнює з 1 ОЗ." }; }
     else out = { ok: true, msg: "Без наслідків." };
   } else out = writeConsq(st, plan, name);

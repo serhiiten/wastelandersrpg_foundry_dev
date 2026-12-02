@@ -361,6 +361,10 @@ eq([H.healLanded(6, 10, 7), H.healLanded(10, 10, 5), H.healLanded(3, 10, 2), H.h
   eq([out.ok, st.cons.m, "ko" in st], [true, "Подряпина", false], "answerConsq: nothing owed — A6 as before");
   out = H.answerConsq(st, H.consqPlan(2, st.cons, 1), "", 0);
   ok(!out.ok, "answerConsq: a refused write answers nothing");
+  // the 19+ button: «у кінці сцени» only while the scene of the fall goes on (dispatcher, 2026-12-02)
+  const lt = (abs, ko) => ({ chem: { sceneAbs: abs }, ko });
+  eq([H.koLate(lt(5, { need: { n: 1, at: 1, scene: 5 } })), H.koLate(lt(6, { need: { n: 1, at: 1, scene: 5 } })), H.koLate(lt(6, undefined))], [false, true, false], "koLate: the scene of the fall ended; nothing owed — not late");
+  eq([H.wakeLabel(false), H.wakeLabel(true)], ["Опритомніти з 1 ОЗ у кінці сцени", "Опритомніти з 1 ОЗ"], "wakeLabel");
 }
 {
   // the GM's «Без наслідків» through the sheet's controller (answer 4 — А)
