@@ -438,7 +438,26 @@
   font-family: "Roboto Condensed", "PT Sans Narrow", "Arial Narrow", sans-serif; font-weight: 800; font-size: 15px; letter-spacing: .06em; text-transform: uppercase;
   transition: transform .06s, box-shadow .06s, filter .1s; }
 #pust-mapdock button.pust-md-check[hidden] { display: none; }
-#pust-mapdock button.pust-md-check > i { font-size: 18px; color: var(--pu-yellow); }
+/* «Чекаю на тебе» (author, 2026-12-02, mockup В): the words in a row of their own (41 px inside the 1.5 px border), and
+   while something waits for the player a hazard line under them; the button grows to 66 px and glows (.pust-waits) */
+#pust-mapdock button.pust-md-check { flex-direction: column; justify-content: flex-start; gap: 0; padding: 0; overflow: hidden; }
+#pust-mapdock button.pust-md-check.is-waiting { height: 66px; }
+/* the glow over the button's own states (dispatcher, 2026-12-02): its brightness on hover / open rides inside the glow's filter,
+   and with «менше руху» the still glow outranks the states' own filter (they used to wipe it) */
+#pust-mapdock button.pust-md-check.pust-waits:hover:not(:disabled) { --pu-waits-pre: brightness(1.12); }
+#pust-mapdock button.pust-md-check.pust-waits.on { --pu-waits-pre: brightness(1.15); }
+@media (prefers-reduced-motion: reduce) {
+  #pust-mapdock button.pust-md-check.pust-waits, #pust-mapdock button.pust-md-check.pust-waits:is(:hover, .on):not(:disabled) {
+    filter: var(--pu-waits-pre,) drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
+}
+#pust-mapdock button.pust-md-check > .pust-md-chk-top { flex: 0 0 41px; max-width: 100%; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 0 16px; box-sizing: border-box; }
+#pust-mapdock button.pust-md-check > .pust-md-chk-top > span { overflow: hidden; text-overflow: ellipsis; }
+#pust-mapdock button.pust-md-check .pust-md-chk-top > i { font-size: 18px; color: var(--pu-yellow); }
+#pust-mapdock button.pust-md-check > .pust-md-chk-sub { flex: 0 0 22px; align-self: stretch; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 0 8px;
+  border-top: 1.5px solid var(--pu-rust-0); background: repeating-linear-gradient(-45deg, #ffcf5a 0 10px, #e2ad3b 10px 20px); color: #1e1b17;
+  font-size: 12px; font-weight: 800; letter-spacing: .06em; text-shadow: 0 1px 0 rgba(255,255,255,.35); }
+#pust-mapdock button.pust-md-check > .pust-md-chk-sub > b { flex: none; padding: 1px 5px; border-radius: 3px; background: #1e1b17; color: #ffcf5a; text-shadow: none; line-height: 1.2; }
+#pust-mapdock button.pust-md-check > .pust-md-chk-sub > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #pust-mapdock button.pust-md-check:hover:not(:disabled) { color: var(--pu-yellow); border-color: var(--pu-rust-0); filter: brightness(1.12); box-shadow: 0 3px 0 var(--pu-rust-0), inset 0 1px 0 rgba(255,225,190,.35); }
 #pust-mapdock button.pust-md-check:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 var(--pu-rust-0); }
 #pust-mapdock button.pust-md-check.on { filter: brightness(1.15); box-shadow: 0 3px 0 var(--pu-rust-0), inset 0 0 0 1px var(--pu-yellow); }
@@ -658,6 +677,10 @@ body.pust-touring #pust-mapdock .pust-md-panel { opacity: 1 !important; transiti
 #pust-mapdock .pust-md-bround > .pust-md-blabel { width: 112px; }
 #pust-mapdock .pust-md-bround > button.pust-md-barrow { flex: none; width: 30px; padding: 0; font-size: 15px; }
 #pust-mapdock .pust-md-bround > button.pust-md-bnext { background: linear-gradient(180deg, #2f6b35, #1f4a24); color: #e7ffd9; border-color: #3dff47; }
+/* «Чекаю на тебе» for the GM (author, 2026-12-02, mockup А): the attack rows no player has answered, beside ▶; names in the tooltip */
+#pust-mapdock .pust-md-bwait { flex: none; height: 30px; padding: 0 8px; box-sizing: border-box; display: inline-flex; align-items: center; gap: 5px; border-radius: 4px;
+  border: 1px solid #6e5608; background: linear-gradient(180deg, #e2ad3b, #b98a22); color: #241a0c; font-family: var(--pu-f-num); font-size: 16px; font-weight: 700; cursor: help; }
+#pust-mapdock .pust-md-bwait > i { font-size: 13px; }
 #pust-mapdock .pust-md-bnum { flex: 1 1 auto; height: 30px; line-height: 30px; text-align: center; border-radius: 4px; background: #0f1412;
   font-family: "PT Mono", monospace; font-size: 20px; font-weight: 700; color: #3dff47; text-shadow: 0 0 8px rgba(61,255,71,.45); }
 #pust-mapdock .pust-md-bround > .pust-md-n { flex: 1 1 auto; justify-content: flex-start; }

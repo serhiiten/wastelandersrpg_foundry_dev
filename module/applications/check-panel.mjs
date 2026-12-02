@@ -20,6 +20,7 @@ import { clampShare, effectTargetIdle, evenSplit, splitBlock, splitLeft } from "
 import { offer as fxOffer, effectOf, effectText, toggle as fxToggle, keep as fxKeep, hitFx } from "../rules/attack-effects.mjs";
 import { activeCover, isCoverText } from "../rules/cover.mjs";
 import { pendOf, answerPending, openRowOf } from "./pending-attack.mjs";
+import { waitingNow, providerOf } from "./waiting.mjs";
 import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
 import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
@@ -168,10 +169,10 @@ function redrawPanels(actor) {
   }, 120));
 }
 Hooks.on("updateActor", (actor) => redrawPanels(actor));
-// an enemy's attack card changed (A1): the panels answering it, or open on an avoidance, show its new state
-// (and a card of its own, created with the record: a private attack or none to write on; reviewer, 2026-11-21)
-for (const h of ["updateChatMessage", "createChatMessage"]) Hooks.on(h, (m) => {
-  if (!pendOf(m)) return;
+// what waits for the user changed (applications/waiting.mjs; author, 2026-12-02): an attack's row came, was rolled or
+// closed — the panels answering it, open on an avoidance or showing the strip over another check, show the new state (this
+// replaces A1's own create / updateChatMessage hook: the source fires on a row's status too, Fable 1)
+Hooks.on("pustWaiting", () => {
   for (const app of [...OPEN.values(), DOCKED]) if (app?.rendered && app.actor?.isOwner) app.render();
 });
 for (const h of ["createItem", "updateItem", "deleteItem"]) Hooks.on(h, (item) => redrawPanels(item?.parent));
@@ -312,6 +313,12 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
   }
   /** The bound attack and the verdict sent belong to the character shown: both go when the dock shows another one */
   dropPend() { this.#pend = null; this.#sent = null; }
+  /** The panel shows this waiting item: «Уникнення шкоди» bound to its row (the dock's button closes it then, R1) */
+  shows(it) {
+    if (!it?.msg) return false;
+    const { L } = evaluate(this.actor);
+    return this.#load(L).type === "dodge" && this.#pend?.msg === it.msg && this.#pend?.row === it.row;
+  }
   get pendMsgId() { return this.#pend?.msg ?? null; }
 
   /** An attack's result whose damage or effect is still to be dealt (П1 1.5: a new check asks «Замінити?» first) */
@@ -370,11 +377,33 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const sent = R.last?.type === "dodge" && this.#sent?.msg === p.msg?.id && this.#sent?.row === id;
     if (row.status === "wait" && sent && this.#sending) tail = `<span class="pust-pendbar-st">Кидок надіслано Доглядачу…</span>`;
     else if (row.status === "wait" && sent) tail = `<button type="button" class="btn rust pust-pendbar-go" data-pend-send>Надіслати результат ще раз</button><span class="pust-pendbar-st">Доглядач ще не отримав твій кидок.</span>`;
-    else if (row.status === "wait") tail = `<span class="pust-pendbar-st">Кидай уникнення ${ATTR_SHORT[pend.attr] ?? "ВП"}.</span>`;
+    // «Повністю» here too (author, 2026-12-02, R2): the full damage without rolling, while no roll is on its way (Fable 8)
+    else if (row.status === "wait") tail = `<button type="button" class="pust-pendbar-full" data-pend-take title="Отримати повну шкоду без кидка уникнення">Повністю</button><span class="pust-pendbar-st">Кидай уникнення ${ATTR_SHORT[pend.attr] ?? "ВП"} або прийми всю шкоду.</span>`;
     else if (row.status === "rolled") tail = `<button type="button" class="btn rust pust-pendbar-go pust-waits" data-pend-apply>${esc(rowDeal(pend, row).label)}</button>`
       + `<span class="pust-pendbar-st">Або виклич аспект: шкоду за новим результатом буде застосовано одразу.</span>`;
     else tail = `<span class="pust-pendbar-st">${esc(rowText(row, pend.attr))}</span>`;
     return `<div class="pust-pendbar${rowClosed(row) ? " done" : ""}"><i class="fa-solid fa-shield-halved"></i><span>${what}</span>${tail}</div>`;
+  }
+
+  /**
+   * «Чекаю на тебе» over another check (author, 2026-12-02, mockup Б; Fable R2): the panel is open on «Стрільба» or
+   * «Медицина» while an attack waits for this character — a strip as the attack card's own row: «Увага · Атака по тобі ·
+   * уникнення ВП», who and how much, «Уникнути ВП» (rolls at once, as on the card) and «Повністю»; after a roll the apply
+   * button. The newest waiting item; «ще N» for the rest. On «Уникнення шкоди» the strip above (#pendBar) does it.
+   */
+  #waitBar(R) {
+    // the GM never: the strip speaks to the player («Атака по тобі»), the GM has the card and «Битва»'s chip (dispatcher, 2026-12-02)
+    if (R.type === "dodge" || this.actor.pustTourDemo || game.user.isGM) return "";
+    const list = waitingNow(this.actor.uuid);
+    const it = list[0], p = providerOf(it);
+    const d = it && p?.bar ? p.bar(it, list.length - 1) : null;
+    if (!d) return "";
+    const btns = d.buttons.map((b) => `<button type="button" class="${b.main ? "btn rust pust-waits pust-waitbar-go" : "pust-waitbar-full"}" data-wait-act="${esc(b.act)}" data-wait-key="${esc(`${it.kind}:${it.key}`)}"${b.tip ? ` title="${esc(b.tip)}"` : ""}>${b.icon ? `<i class="fa-solid ${b.icon}"></i>` : ""}${esc(b.label)}</button>`).join("");
+    return `<div class="pust-waitbar"><div class="pust-waitbar-hd"><span class="pust-waitbar-lbl">Увага</span>${esc(d.head)}</div>`
+      + `<div class="pust-waitbar-bd"><div class="pust-waitbar-who">${esc(d.who)}: <b>${esc(d.n)}</b> ${esc(d.unit)}</div>`
+      + (d.note ? `<div class="pust-waitbar-note">${esc(d.note)}</div>` : "")
+      + `<div class="pust-waitbar-btns">${btns}</div>`
+      + (d.moreText ? `<div class="pust-waitbar-more">${esc(d.moreText)}</div>` : "") + `</div></div>`;
   }
 
   /** The panel state R, loaded into a fresh logic instance */
@@ -592,7 +621,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     const freeHtml = HEAL_TYPES.includes(R.type) && !this.actor.pustTourDemo ? `<div class="ramods pust-ramods-state"><span class="rl">Плата</span><label class="tog" title="Доглядач дозволив без плати: кидок можливий без Припасів, після застосування нічого не списується"><input type="checkbox" data-hxfree${HEAL_FREE.has(this.actor.uuid) ? " checked" : ""}> <span>Без Припасів</span></label></div>` : "";
     let withPen = penHtml || covHtml || freeHtml ? html.replace('<button type="button" class="btn rust rgo"', `${penHtml}${covHtml}${freeHtml}<button type="button" class="btn rust rgo"`) : html;
     withPen = await this.#healthBlocks(withPen, L);
-    return { html: this.#pendBar(R) + this.#damageBlock(this.#effectsBlock(withPen, L, st), L, st) };
+    return { html: this.#pendBar(R) + this.#waitBar(R) + this.#damageBlock(this.#effectsBlock(withPen, L, st), L, st) };
   }
 
   /**
@@ -887,11 +916,14 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // the avoidance's «Отримати…» / «Надіслати результат ще раз» over the result (author, 2026-12-01): when it appears it
     // comes into view — on a 768 px screen the scroll to the result had left it above the fold (live check, 1366×768)
     const key = this.#goKey();
-    if (key && key !== this.#goSeen) el.querySelector(".pust-pendbar")?.scrollIntoView({ block: "nearest" });
+    if (key && key !== this.#goSeen) el.querySelector(".pust-pendbar, .pust-waitbar")?.scrollIntoView({ block: "nearest" });
   }
   /** the strip's button shown now (its row and kind), or null; remembered once a render has finished scrolling */
   #goSeen = null;
   #goKey() {
+    // the strip over another check (2026-12-02): a new waiting attack, or its roll, comes into view as well
+    const wb = this.element?.querySelector(".pust-waitbar .pust-waitbar-go");
+    if (wb) { const it = waitingNow(this.actor.uuid)[0]; return it ? `w|${it.kind}|${it.key}|${wb.dataset.waitAct}` : null; }
     const go = this.element?.querySelector(".pust-pendbar :is([data-pend-apply], [data-pend-send])");
     return go ? `${this.#pend?.msg}|${this.#pend?.row}|${go.matches("[data-pend-apply]") ? "a" : "s"}` : null;
   }
@@ -954,6 +986,28 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         // the free invoke is spent first (the GM writes what the user doesn't own); only then the die (Fable, 2026-11-21)
         if (await spendNearby(item)) this.#run("click", { tagName: "BUTTON", dataset: { r: "nearasp" }, src: { label: `аспекту «${item.name}» (${item.where})`, use: () => {}, msg: `Аспект «${item.name}» (${item.where}): безкоштовне Посилення використано.` } });
         else nb.disabled = false;
+        return;
+      }
+      // «Повністю» on the avoidance's strip (2026-12-02)
+      const pt = ev.target.closest("[data-pend-take]");
+      if (pt) {
+        ev.preventDefault();
+        if (pt.disabled || !this.#pend) return;
+        pt.disabled = true;
+        await answerPending(this.#pend.msg, this.#pend.row, { op: "take" });
+        return;
+      }
+      // the strip over another check (2026-12-02): its provider does what the button says
+      const wa = ev.target.closest("[data-wait-act]");
+      if (wa) {
+        ev.preventDefault();
+        if (wa.disabled) return;
+        // the attack the strip was drawn for, not whatever is newest at the click (dispatcher, 2026-12-02)
+        const it = waitingNow(this.actor.uuid).find((x) => `${x.kind}:${x.key}` === wa.dataset.waitKey);
+        if (!it) return;
+        wa.disabled = true;
+        await providerOf(it)?.act?.(it, wa.dataset.waitAct);
+        if (wa.isConnected) wa.disabled = false;
         return;
       }
       const pa = ev.target.closest("[data-pend-apply]");
@@ -1484,6 +1538,8 @@ function dockActor() {
 }
 
 export const dockCheckOpen = () => !!DOCKED?.rendered;
+/** The docked panel is open on this waiting item (map-dock.mjs: the button then closes it) */
+export const dockShows = (it) => !!DOCKED?.rendered && DOCKED.shows(it);
 
 /** Open or close the panel next to the unit at `rect` */
 export async function toggleDockCheck(rect) {

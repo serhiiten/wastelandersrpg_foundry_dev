@@ -14,6 +14,8 @@ import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { sharedGet } from "../helpers/scene-shared.mjs";
 import { pendRows, answerRow, statesLand, rowText, rowDeal, openRows, rolledRows, rowClosed, dodgeAttr, ATTR_SHORT } from "../rules/dodge.mjs";
+import { dodgeWaits, dodgeBar } from "../rules/waiting.mjs";
+import { registerWaitProvider } from "./waiting.mjs";
 
 const SOCKET = () => `system.${game.system.id}`;
 const sys = () => game.system.id;
@@ -249,3 +251,40 @@ export function readyPending() {
   });
 }
 
+/* ---------- «Чекаю на тебе» outside the chat (author, 2026-12-02; applications/waiting.mjs) ---------- */
+
+/** Open «Зробити перевірку» for an item's character on its avoidance; `roll` rolls it at once (the strip's «Уникнути»).
+ *  No button is passed (Fable 2, 3): over an unfinished attack «Замінити?» is the panel's own line, never a rewrite of
+ *  the dock's button or the strip's, which the redraw would wipe */
+async function openOn(it, roll = false) {
+  const actor = it?.actor ? await fromUuid(it.actor) : null;
+  if (!actor) return null;
+  const { openCheckPanel } = await import("./check-panel.mjs");
+  return openCheckPanel(actor, { type: "dodge", attr: it.attr }, { btn: null, pend: { msg: it.msg, row: it.row }, roll });
+}
+
+// an enemy's attack waiting for the avoidance: the open rows of the cards, whose character this user owns (the GM: all)
+registerWaitProvider({
+  id: "dodge",
+  hooks: ["createChatMessage", "updateChatMessage", "deleteChatMessage"],
+  relevant: (m) => !!pendOf(m),
+  list: ({ owns }) => dodgeWaits(openCards().map((m) => ({ id: m.id, at: m.timestamp ?? 0, pend: pendOf(m) })), owns),
+  // the dock's button (R1): the panel on this avoidance, nothing rolled
+  open: (it) => openOn(it, false),
+  // the strip over another check (R2)
+  bar: (it, more) => {
+    const d = dodgeBar(it, more);
+    const pend = pendOf(game.messages.get(it.msg)), row = pend?.rows?.[it.row];
+    if (!row) return null;
+    const many = (n) => (n % 10 === 1 && n % 100 !== 11 ? "атака чекає" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "атаки чекають" : "атак чекають");
+    return {
+      head: d.head, who: d.who, n: d.dmg, unit: `шкоди${d.half ? " (½ з ефекту)" : ""}`,
+      note: d.act === "apply" ? rowText(row, pend.attr) : "",
+      buttons: d.act === "apply" ? [{ act: "apply", label: rowDeal(pend, row).label, main: true }]
+        : [{ act: "dodge", label: `Уникнути ${d.attr}`, main: true, icon: "fa-person-running", tip: `Кинути уникнення ${d.attr} одразу: результат — у цій панелі` },
+          ...(d.full ? [{ act: "take", label: "Повністю", tip: "Отримати повну шкоду без кидка уникнення" }] : [])],
+      moreText: more > 0 ? `Ще ${more} ${many(more)} на уникнення.` : "",
+    };
+  },
+  act: (it, action) => (action === "dodge" ? openOn(it, true) : ["take", "apply"].includes(action) ? answerPending(it.msg, it.row, { op: action }) : null),
+});

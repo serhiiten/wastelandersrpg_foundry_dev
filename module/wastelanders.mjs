@@ -20,6 +20,7 @@ import { addWeatherTool } from "./applications/weather-panel.mjs";
 import { readyApplyDamage } from "./applications/apply-damage.mjs";
 import { initSfx, readySfx } from "./helpers/sfx.mjs";
 import { readyPending, renderPending } from "./applications/pending-attack.mjs";
+import { readyWaiting } from "./applications/waiting.mjs";
 import { readyBattleHealth } from "./applications/battle-health.mjs";
 import { readyChemTarget } from "./applications/chem-target.mjs";
 import { readyGmRequests } from "./helpers/gm-request.mjs";
@@ -269,6 +270,7 @@ Hooks.once("ready", () => {
   readyApplyDamage();
   readySfx(); // event sounds from the chat cards (V4; author, 2026-11-21)
   readyPending(); // «Уникнення шкоди» on an enemy's attack card (A1; author, 2026-11-20)
+  readyWaiting(); // «Чекаю на тебе» outside the chat: the dock, the check panel's strip, the GM's chip, the sound (author, 2026-12-02)
   readyChemTarget();
   readyBattleHealth(); // «Аспекти поруч», «Медична допомога» on someone else (author, 2026-11-21)
   readyGmRequests();

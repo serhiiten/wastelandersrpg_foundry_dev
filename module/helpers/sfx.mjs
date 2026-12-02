@@ -4,7 +4,8 @@
  * Each client plays it for itself when the card arrives (createChatMessage), on Foundry's interface channel, so its
  * volume is the Interface slider of the Playlists tab; a client setting turns them off. The cards themselves are unchanged: the kind is read
  * from their classes (`sfxKind`, pure, tests/sfx.test.mjs). With Dice So Nice the sound waits till the 3D dice have landed.
- * The files and where they come from: assets/sounds/README.md.
+ * «waits» is no card: the waiting source (applications/waiting.mjs) plays it with playEventSfx when an attack starts
+ * waiting for the player (author, 2026-12-02, R4). The files and where they come from: assets/sounds/README.md.
  */
 
 /** The sounds by kind (assets/sounds/README.md has each file's source, author and licence) */
@@ -15,6 +16,7 @@ export const SFX = {
   round: "round.wav",
   fate: "fate.wav",
   caps: "caps.wav",
+  waits: "waits.wav", // «Чекаю на тебе» (author, 2026-12-02): an attack starts waiting for the player's avoidance
 };
 
 /** One card, one sound: the first kind of this list that the card has */
@@ -58,7 +60,7 @@ const last = {};
 export function initSfx() {
   game.settings.register(game.system.id, SETTING, {
     name: "Звуки подій",
-    hint: "Короткий звук, коли в чаті з'являється картка події: нове коло дій, витрачений жетон Долі, критичний успіх, хтось вибуває, шкода радіацією, Кришки з торгівлі каравану. Гучність задає повзунок Interface на вкладці Playlists.",
+    hint: "Короткий звук, коли в чаті з'являється картка події: нове коло дій, витрачений жетон Долі, критичний успіх, хтось вибуває, шкода радіацією, Кришки з торгівлі каравану. А ще коли атака ворога починає чекати на уникнення твого персонажа. Гучність задає повзунок Interface на вкладці Playlists.",
     scope: "client",
     config: true,
     type: Boolean,
@@ -72,6 +74,15 @@ export function playSfx(kind) {
   if (!file) return;
   const AH = foundry.audio?.AudioHelper ?? globalThis.AudioHelper;
   AH?.play({ src: `systems/${game.system.id}/assets/sounds/${file}`, volume: 0.8, autoplay: true, loop: false, channel: "interface" }, false);
+}
+
+/** A sound of an event that is no card («waits»): the setting, one window of the user, the gap */
+export async function playEventSfx(kind) {
+  if (!game.settings.get(game.system.id, SETTING)) return false;
+  const { isMainWindow } = await import("./main-window.mjs");
+  if (!isMainWindow() || !sfxDue(kind, last)) return false;
+  playSfx(kind);
+  return true;
 }
 
 /** Wiring (wastelanders.mjs, ready): a new card the user sees plays its sound, after the 3D dice */

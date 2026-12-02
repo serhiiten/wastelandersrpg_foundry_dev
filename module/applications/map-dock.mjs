@@ -22,7 +22,9 @@ import { fateActors, fateInfo, fatePickList, luckCaravan, rollDice, rollFate } f
 import { mountCounters } from "./game-counters.mjs";
 import * as G from "../rules/game-counters.mjs";
 import { postChat } from "./chat.mjs";
-import { postTerminalRoll, toggleDockCheck, placeDockCheck, dockCheckOpen } from "./check-panel.mjs";
+import { postTerminalRoll, toggleDockCheck, placeDockCheck, dockCheckOpen, dockShows } from "./check-panel.mjs";
+import { waitingNow, providerOf } from "./waiting.mjs";
+import { dockLine } from "../rules/waiting.mjs";
 import { battleFromTravel, startTravelBattle } from "./terminal.mjs";
 import { createTerminal } from "../rules/terminal.mjs";
 import { LUCKS, placeSpecialReroll, prettyTravel, travelChat } from "./terminal-view.mjs";
@@ -653,7 +655,7 @@ export function renderMapDock() {
         ${gm ? battleSectionHtml((icon, name) => header(icon, name, "gm-battle:scene")) : ""}
       </div>
       <div class="pust-md-unit${fold.ctr ? " folded" : ""}" data-unit="ctr">
-        ${gm ? "" : `<div class="pust-md-prow"><button type="button" class="pust-md-check" data-mapdock="check" hidden title="Відкрити перевірку для твого персонажа."><i class="fa-solid fa-dice-d20"></i><span>Зробити перевірку</span></button></div>`}
+        ${gm ? "" : `<div class="pust-md-prow"><button type="button" class="pust-md-check" data-mapdock="check" hidden title="${CHECK_TIP}"><span class="pust-md-chk-top"><i class="fa-solid fa-dice-d20"></i><span>Зробити перевірку</span></span><span class="pust-md-chk-sub" hidden><b>Увага</b><span class="pust-md-chk-what"></span></span></button></div>`}
         ${gm ? `<section class="pust-md-panel pust-md-ctr pust-md-ctr-gm"><header title="Тягни, щоб пересунути; подвійний клік — на місце"><i class="fa-solid fa-hourglass-half"></i><span>Лічильники</span><button type="button" class="pust-md-add" data-gc="newForm" title="Новий лічильник" aria-label="Новий лічильник"><i class="fa-solid fa-plus"></i></button>${helpBtn("gm-map:counters", "Лічильники")}${FOLD_BTN}</header><div class="pust-md-body pust-gc" hidden></div></section>` : ""}
       </div>
       <div class="pust-md-unit${fold.dice ? " folded" : ""}" data-unit="dice">
@@ -712,7 +714,11 @@ export function renderMapDock() {
     if (chk) {
       syncCheckButton();
       chk.addEventListener("click", async () => {
-        await toggleDockCheck(chk.getBoundingClientRect()); // opens under the button
+        // something waits for the player (author, 2026-12-02, R1): the panel opens on the newest one, nothing rolled; pressed
+        // again while it shows that one, it closes as before
+        const it = game.user.isGM ? null : waitingNow()[0];
+        if (it && !dockShows(it)) await providerOf(it)?.open?.(it);
+        else await toggleDockCheck(chk.getBoundingClientRect()); // opens under the button
         chk.classList.toggle("on", dockCheckOpen());
       });
     }
@@ -920,7 +926,33 @@ function syncCheckButton() {
   if (!b) return;
   b.hidden = !game.actors.some((a) => a.type === "character" && a.isOwner) && !DOCK_DEMO;
   b.classList.toggle("on", dockCheckOpen());
+  syncWaitButton();
 }
+
+const CHECK_TIP = "Відкрити перевірку для твого персонажа.";
+
+/**
+ * «Чекаю на тебе» on the dock's button (author, 2026-12-02, mockup В; Fable R1): while something waits for the player, the
+ * button glows (`.pust-waits`, the attack card's glow) and grows a hazard line under its words, «Увага · Атака по тобі ·
+ * чекає уникнення» / «Атаки по тобі · чекають N». The button grows 22 px; the check panel under it follows (sideCheck).
+ */
+function syncWaitButton(list = waitingNow()) {
+  const b = document.querySelector(`#${DOCK} .pust-md-check`);
+  const sub = b?.querySelector(".pust-md-chk-sub");
+  if (!sub) return;
+  const mine = game.user.isGM ? [] : list;
+  const line = dockLine(mine);
+  const was = !sub.hidden;
+  b.classList.toggle("pust-waits", !!mine.length);
+  b.classList.toggle("is-waiting", !!mine.length);
+  sub.hidden = !mine.length;
+  sub.querySelector(".pust-md-chk-what").textContent = line;
+  b.title = mine.length ? `${line}. Відкрити «Уникнення шкоди» найновішої атаки.` : CHECK_TIP;
+  if (mine.length) b.setAttribute("aria-label", `Зробити перевірку. ${line}`);
+  else b.removeAttribute("aria-label");
+  if (was !== !sub.hidden) requestAnimationFrame(sideCheck);
+}
+Hooks.on("pustWaiting", ({ items }) => syncWaitButton(items));
 for (const h of ["createActor", "deleteActor", "updateActor", "updateUser"]) Hooks.on(h, foundry.utils.debounce(syncCheckButton, 150));
 
 /** Players: «Зняти цілі» is on while they have targets; its tooltip counts them */

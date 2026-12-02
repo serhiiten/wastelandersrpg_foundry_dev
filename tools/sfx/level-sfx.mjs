@@ -6,6 +6,7 @@
 // again changes nothing.
 // Run: node tools/sfx/make-sfx-fallout.mjs <dir>   (the candidates, Ф1–Ф4 of six events)
 //      node tools/make-geiger.mjs                  (assets/sounds/geiger.wav, raw)
+//      node tools/sfx/make-sfx-waits.mjs <dir>    (the «waits» candidates А–Г; 2026-12-02)
 //      node tools/sfx/level-sfx.mjs <dir>
 import { readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -23,6 +24,7 @@ const PICK = {
   out: dir + "/out-f1.wav",     // Ф1 кінескоп гасне з клацом
   round: dir + "/round-f1.wav", // Ф1 термінал: два біпи вгору
   caps: dir + "/caps-f4.wav",   // Ф4 термінал підтверджує угоду
+  waits: dir + "/waits-c.wav",  // В маленька тривога Сховища (author, 2026-12-02)
   rad: sounds + "geiger.wav",   // чинний (tools/make-geiger.mjs)
 };
 

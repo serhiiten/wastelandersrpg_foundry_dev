@@ -22,6 +22,7 @@ export const ROUTE = [
   { id: "5", title: "Атака гравця: одна картка в усіх", needs: ["4"], windows: ["A", "A2", "B"] },
   { id: "6", title: "Шкода гравця при двох вікнах Доглядача", needs: ["5"], windows: ["A", "A2", "B"] },
   { id: "7", title: "Шкода Доглядача: 0 ПЗ і лікування", needs: ["4"], windows: ["A", "A2", "B"] },
+  { id: "7b", title: "Атака ворога чекає на уникнення гравця: кнопка доку, чип Доглядача", needs: ["4"], windows: ["A", "A2", "B"] },
   { id: "8", title: "Кінець бою", needs: ["4"], windows: ["A", "A2", "B"] },
   { id: "9", title: "Кеш: версія й файли системи", needs: [], windows: ["C"] },
   { id: "10", title: "Наскрізно: червоні помилки консолей і сервера", needs: [], windows: [] },
@@ -454,4 +455,62 @@ export async function afterBattle(mapId, since, { player = false, quiet = 3000 }
   if (aud.open > 1 || aud.whisper > 1) problems.push(`карток «Кінець сцени»: ${aud.open} відкритих, ${aud.whisper} Доглядачу`);
   if (!player && !aud.open && !aud.whisper) problems.push("картки «Кінець сцени» немає");
   return { ok: !problems.length, details: { problems, scene: canvas.scene?.name ?? null, cards: aud } };
+}
+
+/**
+ * Step 7b (A; author, 2026-12-02, «Чекаю на тебе»): an enemy of the compendium with a plain attack (no menu) next to the
+ * player's character attacks it; the attack waits for the avoidance on its card. Returns the card and its row.
+ */
+export async function enemyAttackWaits(sceneId, pcToken) {
+  const L = await live();
+  const { attackMenu } = await mod("rules/move-spec.mjs");
+  const pack = game.packs.get(`${sys()}.opponents`);
+  const idx = await pack.getIndex();
+  let src = null;
+  for (const e of idx) { const d = await pack.getDocument(e._id); const x = d.system?.attacks?.[0]; if (x && !attackMenu(d.system, x)) { src = d; break; } }
+  if (!src) throw new Error("у компендіумі супротивників немає атаки без меню");
+  const o = src.toObject(); delete o._id;
+  const enemy = await Actor.implementation.create(L.mark(o, TAG));
+  const scene = game.scenes.get(sceneId), pc = scene.tokens.get(pcToken);
+  const { tokenLevel } = await mod("helpers/token-level.mjs");
+  const [tok] = await scene.createEmbeddedDocuments("Token", [(await enemy.getTokenDocument({ x: pc.x + 2 * scene.grid.size, y: pc.y, hidden: false, ...tokenLevel(scene) })).toObject()]);
+  await until(() => canvas.tokens.get(pcToken) && canvas.tokens.get(tok.id), { timeout: 15000, what: "токени на полотні" });
+  canvas.tokens.setTargets([pcToken], { mode: "replace" });
+  const since = Date.now();
+  const M = await mod("applications/enemy-move.mjs");
+  await M.attackWithMenu(enemy, 0, { token: tok });
+  const msg = await until(() => game.messages.find((m) => createdAt(m) >= since && m.flags?.[sys()]?.pend), { timeout: 15000, what: "картка атаки із записом" }).catch(() => null);
+  const row = msg ? Object.keys(msg.flags[sys()].pend.rows)[0] : null;
+  return { msg: msg?.id ?? null, row, enemy: enemy.name };
+}
+
+/** Step 7b (each window): the player's dock button and the GM's chip show `n` attacks waiting (0: none) */
+export async function waitSeen(n, { player = false, timeout = 15000 } = {}) {
+  const read = () => {
+    if (player) {
+      const b = document.querySelector("#pust-mapdock .pust-md-check");
+      const sub = b?.querySelector(".pust-md-chk-sub");
+      const on = !!b?.classList.contains("is-waiting") && !!sub && !sub.hidden;
+      return { on, glow: !!b?.classList.contains("pust-waits"), text: on ? sub.textContent.trim() : "", h: b ? Math.round(b.getBoundingClientRect().height) : 0 };
+    }
+    const c = document.querySelector("#pust-mapdock .pust-md-bwait");
+    return { on: !!c && !c.hidden, n: c && !c.hidden ? Number(c.textContent.trim()) : 0, title: c?.title ?? "" };
+  };
+  const want = (r) => (player ? r.on === n > 0 && r.glow === n > 0 && r.h === (n > 0 ? 66 : 44) : r.n === n);
+  const got = await until(() => { const r = read(); return want(r) ? r : null; }, { timeout, what: "сигнал «чекаю на тебе»" }).catch(() => null);
+  const last = got ?? read();
+  const problems = got ? [] : [player ? `кнопка доку: ${JSON.stringify(last)}, а чекає ${n}` : `чип Доглядача: ${last.n}, а чекає ${n}`];
+  return { ok: !problems.length, details: { problems, ...last } };
+}
+
+/** Step 7b (B): how many times this page played «waits.wav» (F5 in the middle of a wait must play none) */
+export async function waitSounds() {
+  const W = await mod("applications/waiting.mjs");
+  return W.waitSoundsPlayed();
+}
+
+/** Step 7b (B): the player answers «Повністю» (the full damage, no roll) */
+export async function waitTake(msgId, rowId) {
+  const P = await mod("applications/pending-attack.mjs");
+  return !!(await P.answerPending(msgId, rowId, { op: "take" }));
 }

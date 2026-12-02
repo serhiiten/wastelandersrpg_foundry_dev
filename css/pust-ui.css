@@ -971,11 +971,12 @@ body.pust-no-combat #token-hud [data-action="combat"] { display: none !important
    (the attack card's «Уникнути», «Отримати…»), amber #f4d11a as the sheet's «Скасувати» and the dock's flash. A filter, not a
    box-shadow: the panel's rust buttons hold their shadow with !important, which an animation can't override. Still for
    those who turn motion off. */
-@keyframes pust-waits-glow { 0%, 100% { filter: drop-shadow(0 0 1px rgba(244,209,26,.5)) drop-shadow(0 0 3px rgba(244,209,26,.25)); }
-  50% { filter: drop-shadow(0 0 2px rgba(244,209,26,.95)) drop-shadow(0 0 9px rgba(244,209,26,.75)); } }
+/* --pu-waits-pre: a control's own filter (the dock's button: brightness on hover / open) kept under the glow (2026-12-02) */
+@keyframes pust-waits-glow { 0%, 100% { filter: var(--pu-waits-pre,) drop-shadow(0 0 1px rgba(244,209,26,.5)) drop-shadow(0 0 3px rgba(244,209,26,.25)); }
+  50% { filter: var(--pu-waits-pre,) drop-shadow(0 0 2px rgba(244,209,26,.95)) drop-shadow(0 0 9px rgba(244,209,26,.75)); } }
 .pust-waits { animation: pust-waits-glow 2.2s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) {
-  .pust-waits { animation: none; filter: drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
+  .pust-waits { animation: none; filter: var(--pu-waits-pre,) drop-shadow(0 0 2px rgba(244,209,26,.9)) drop-shadow(0 0 6px rgba(244,209,26,.6)); }
 }
 
 /* the same attack over «Зробити перевірку» on an avoidance (check-panel.mjs #pendBar) */
@@ -985,6 +986,27 @@ body.pust-no-combat #token-hud [data-action="combat"] { display: none !important
 .pust-pendbar.done { background: #5a5244; }
 .pust-pendbar .pust-pendbar-st { flex: 1 1 100%; color: #d6dde3; font-weight: 400; }
 .pust-pendbar button.pust-pendbar-go { width: auto; flex: none; }
+/* «Повністю» (author, 2026-12-02): the full damage without rolling, red on light as on the attack card */
+.pust-check :is(.pust-pendbar button.pust-pendbar-full, .pust-waitbar button.pust-waitbar-full) { width: auto; flex: none; height: 32px; margin: 0; padding: 0 12px;
+  background: #f7ede0; color: #a8121a; border: 1.5px solid #a8121a; border-radius: 3px; box-shadow: none;
+  font: 700 13px "Roboto Condensed", "PT Sans Narrow", sans-serif; letter-spacing: .02em; text-transform: none; }
+.pust-check :is(.pust-pendbar button.pust-pendbar-full, .pust-waitbar button.pust-waitbar-full):hover:not(:disabled) { background: #a8121a; color: #fff; }
+
+/* «Чекаю на тебе» over another check (author, 2026-12-02, mockup Б; check-panel.mjs #waitBar): the attack card's own row —
+   the hazard line «Увага · Атака по тобі», who and how much, a full-width rust «Уникнути» glowing, «Повністю» */
+.pust-waitbar { flex: none; border: 1.5px solid #5e2a10; border-radius: 4px; overflow: hidden; background: #f6ecd0; color: #231b11; }
+.pust-waitbar-hd { display: flex; align-items: center; gap: 8px; padding: 6px 9px; color: #1e1b17; text-shadow: 0 1px 0 rgba(255,255,255,.35);
+  background: repeating-linear-gradient(-45deg, #ffcf5a 0 10px, #e2ad3b 10px 20px);
+  font: 800 13px/1.2 "Roboto Condensed", "PT Sans Narrow", sans-serif; letter-spacing: .04em; text-transform: uppercase; }
+.pust-waitbar-lbl { flex: none; padding: 1px 6px; border-radius: 3px; background: #1e1b17; color: #ffcf5a; text-shadow: none; }
+.pust-waitbar-bd { display: flex; flex-direction: column; gap: 7px; padding: 8px 9px 10px; }
+.pust-waitbar-who { font: 700 14px/1.3 "Roboto Condensed", "PT Sans Narrow", sans-serif; color: #231b11; }
+.pust-waitbar-who b { color: #a8121a; font-size: 15px; }
+.pust-waitbar-note, .pust-waitbar-more { font: 12px/1.35 "Ubuntu Mono", "PT Mono", monospace; color: #4a3d2b; }
+.pust-waitbar-btns { display: flex; gap: 6px; }
+.pust-check .pust-waitbar-btns > button.pust-waitbar-go { flex: 1 1 auto; width: auto; min-width: 0; height: 34px; margin: 0; }
+.pust-check .pust-waitbar-btns > button.pust-waitbar-full { height: 34px; }
+.pust-waitbar-btns > button > i { margin-right: 6px; }
 
 /* V6 (author, 2026-11-21): one keyboard focus ring for every control of the system: dark 2 px inside, amber 2 px outside,
    seen on the paper (9.7:1) and on the dark screens (7.7:1). Text fields keep Foundry's own focus. The two :not(#…) lift it

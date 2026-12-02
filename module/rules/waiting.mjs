@@ -1,0 +1,95 @@
+/**
+ * «Чекаю на тебе» outside the chat (author, 2026-12-02; plan docs/plans/2026-12-02-player-reactions-wave2-plan.md, Fable's
+ * verdict): what the game waits for this user to answer, derived from what already lies in the world (no data of its own,
+ * no socket), so it survives F5 and is the same in every window. A pure module, no Foundry globals (tests/waiting.test.mjs).
+ *
+ * An item: {kind, key, actor, name, at, ...the kind's own fields}. `kind` names its provider (applications/waiting.mjs):
+ * «dodge» — an enemy's attack waits for the avoidance (pending-attack.mjs); the next kind (a consequence at 0 HP) is one more
+ * provider. `key` is unique within a kind; `at` orders the items, the newest first.
+ */
+import { openRows, rowTotal, rowDeal, ATTR_SHORT } from "./dodge.mjs";
+
+/**
+ * The attacks waiting on the cards (open rows: wait or rolled) whose actor this user answers for.
+ * @param {{id:string, at:number, pend:object}[]} cards the cards with open rows
+ * @param {(actorUuid:string) => boolean} owns
+ */
+export function dodgeWaits(cards, owns) {
+  const out = [];
+  for (const c of cards ?? []) {
+    for (const [row, r] of openRows(c?.pend)) {
+      if (!r?.actor || !owns(r.actor)) continue;
+      out.push({
+        kind: "dodge", key: `${c.id}|${row}`, actor: r.actor, name: String(r.name ?? ""), at: Number(c.at) || 0,
+        msg: c.id, row, attr: c.pend.attr ?? "VP", status: r.status, verdict: r.verdict ?? null,
+        src: String(c.pend.srcName ?? ""), total: rowTotal(c.pend, r), half: !!c.pend.half,
+        // after the roll the card's own button, «Отримати половину: N» / «Отримати повну шкоду: N» (rowDeal)
+        deal: r.status === "rolled" ? rowDeal(c.pend, r).label : "",
+      });
+    }
+  }
+  return out;
+}
+
+/** The providers' lists as one: no key twice (the first kept), the newest first; equal times keep their order */
+export function mergeWaits(lists) {
+  const seen = new Set(), all = [];
+  for (const list of lists ?? []) for (const it of list ?? []) {
+    const id = `${it.kind}:${it.key}`;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    all.push(it);
+  }
+  return all.map((it, i) => [it, i]).sort((a, b) => (b[0].at - a[0].at) || (a[1] - b[1])).map(([it]) => it);
+}
+
+/** An item's identity and state: a change of status or verdict is a change (Fable: wait → rolled must redraw the strip) */
+export const waitSig = (it) => `${it.kind}:${it.key}:${it.status ?? ""}:${it.verdict ?? ""}`;
+
+/**
+ * What changed since the last look.
+ * - `prev` null: the first look after the game loaded (the baseline) — nothing is «added» and nothing «rose», so F5 or
+ *   joining in the middle of a wait plays no sound;
+ * - `added`: items whose key is new;
+ * - `rose`: the kinds whose count went up from 0 (Fable: counted a kind at a time — damage may close an avoidance and bring
+ *   0 HP at once, and a shared count 1 → 1 would leave the new kind silent).
+ * @param {string[]|null} prev the last look's signatures @param {object[]} items
+ * @returns {{changed:boolean, added:object[], rose:string[], sigs:string[]}}
+ */
+export function waitDiff(prev, items) {
+  const sigs = (items ?? []).map(waitSig);
+  if (!prev) return { changed: true, added: [], rose: [], sigs };
+  const was = new Set(prev), wasKeys = new Set(prev.map((s) => s.split(":").slice(0, 2).join(":")));
+  const changed = sigs.length !== prev.length || sigs.some((s) => !was.has(s));
+  const added = (items ?? []).filter((it) => !wasKeys.has(`${it.kind}:${it.key}`));
+  const count = (list) => list.reduce((m, k) => m.set(k, (m.get(k) ?? 0) + 1), new Map());
+  const before = count(prev.map((s) => s.split(":")[0])), after = count((items ?? []).map((it) => it.kind));
+  const rose = [...after.keys()].filter((k) => !before.get(k));
+  return { changed, added, rose, sigs };
+}
+
+/** The words under the dock's «Зробити перевірку» (author, 2026-12-02, mockup В): «Увага» and what waits */
+export function dockLine(items) {
+  const n = items?.length ?? 0;
+  if (!n) return "";
+  // one attack rolled: the card's apply button by its name (dispatcher, 2026-12-02: «чекає уникнення» was untrue then)
+  if (n === 1 && items[0].kind === "dodge" && items[0].deal) return `Атака по тобі · ${items[0].deal}`;
+  if (items.every((it) => it.kind === "dodge")) return n === 1 ? "Атака по тобі · чекає уникнення" : `Атаки по тобі · чекають ${n}`;
+  return `Чекають на тебе: ${n}`;
+}
+
+/** The strip over «Зробити перевірку» for an avoidance waiting while another check is open (author, 2026-12-02, mockup Б) */
+export function dodgeBar(it, more = 0) {
+  const a = ATTR_SHORT[it.attr] ?? "ВП";
+  const rolled = it.status === "rolled";
+  return {
+    head: `Атака по тобі · уникнення ${a}`,
+    who: it.src || "Ворог",
+    dmg: it.total,
+    half: it.half,
+    act: rolled ? "apply" : "dodge",
+    full: !rolled, // «Повністю» only before the roll (Fable 8)
+    attr: a,
+    more,
+  };
+}
