@@ -598,6 +598,14 @@ const SCENARIOS = {
       for (const r of battle.querySelectorAll(".pust-md-bscene")) a.row([...r.querySelectorAll(".pust-md-bval, .pust-md-bdie")], { label: "рядок місця" });
       a.row([...battle.querySelectorAll(".pust-md-bbtns > button")], { equalWidth: true, label: "«Зона» / «Супротивник»" });
       a.oneLine([...battle.querySelectorAll(".pust-md-blabel")], "підписи рядків «Битви» в один рядок");
+      // «Чекаю на тебе» for the GM (author, 2026-12-02, mockup А): the chip beside ▶, in the round's row, its height, nothing cut
+      const chip = battle.querySelector(".pust-md-bwait:not([hidden])");
+      if (chip) {
+        const row = chip.closest(".pust-md-bround"), nx = row.querySelector(".pust-md-bnext");
+        a.ok("чип «чекають на уникнення» праворуч від ▶ і в межах рядка", R(chip).left >= R(nx).right && R(chip).right <= R(row).right + 0.5, `${Math.round(R(chip).left)}–${Math.round(R(chip).right)} / ▶ ${Math.round(R(nx).right)}, рядок ${Math.round(R(row).right)}`);
+        a.ok("чип «чекають на уникнення» заввишки як ▶", Math.abs(R(chip).height - R(nx).height) <= 1, `${Math.round(R(chip).height)} / ${Math.round(R(nx).height)}`);
+        a.noCut(chip, "b");
+      }
       a.column([...battle.querySelectorAll(".pust-md-blabel")], { label: "колонка підписів «Битви»", sameRight: true, gap: false });
       for (const r of battle.querySelectorAll(".pust-md-bround")) a.row([...r.querySelectorAll(":scope > button, :scope > .pust-md-bnum, :scope > .pust-md-n")], { label: "рядок кола / Долі" });
       a.row([...battle.querySelectorAll(".pust-md-bquick > button:not(.pust-md-bmod)")], { equalWidth: true, label: "швидкі кістки" });
@@ -635,6 +643,23 @@ const SCENARIOS = {
     await sleep(900);
     const el = document.getElementById("pust-check-dock");
     if (!el) return a.ok("панель перевірки відкривається", false);
+    // «Чекаю на тебе» (author, 2026-12-02, mockup В): while an attack waits, the button keeps its width, grows to 66 px with the
+    // hazard line under its words (nothing cut) and glows; the panel still hangs 6 px under it (checked below)
+    const chkB = unit.querySelector(".pust-md-check");
+    if (chkB?.classList.contains("is-waiting")) {
+      const sub = chkB.querySelector(".pust-md-chk-sub");
+      a.ok("кнопка з очікуванням: 340 × 66, світиться", Math.round(R(chkB).width) === 340 && Math.round(R(chkB).height) === 66 && chkB.classList.contains("pust-waits"), `${Math.round(R(chkB).width)} × ${Math.round(R(chkB).height)}`);
+      a.ok("смуга «Увага» під написом кнопки, на всю ширину", !!sub && !sub.hidden && Math.abs(R(sub).bottom - R(chkB).bottom) <= 2 && R(sub).width >= R(chkB).width - 4, sub ? `${Math.round(R(sub).width)} px` : "немає");
+      if (sub) { a.noCut(sub, "b, span"); a.readable(sub, "b, span"); }
+    }
+    // the strip over another check (author, 2026-12-02, mockup Б): nothing cut, its buttons inside it, a target of 24 px at least
+    const wbar = el.querySelector(".pust-waitbar");
+    if (wbar) {
+      a.noCut(wbar, "div, span, b, button");
+      a.readable(wbar, "div, span, b, button");
+      const wb = [...wbar.querySelectorAll("button")];
+      a.ok("кнопки смуги «Увага» в її межах, не нижчі за 24 px", wb.length > 0 && wb.every((b) => R(b).left >= R(wbar).left + 2 && R(b).right <= R(wbar).right - 2 && R(b).height >= 24), wb.map((b) => `${Math.round(R(b).width)}×${Math.round(R(b).height)}`).join(", "));
+    }
     a.onScreen([el]);
     const u = R(anchor), p = R(el);
     // right under its anchor, left edges together (author, 2026-11-15), unless the sidebar pushes it left

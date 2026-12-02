@@ -35,6 +35,7 @@ import { postChat } from "./chat.mjs";
 import { endForAll, groupSession, resetGroupCounters } from "./group-end.mjs";
 import { openSessionXp } from "./session-xp.mjs";
 import { notify } from "../helpers/notify.mjs";
+import { waitingNow } from "./waiting.mjs";
 
 const esc = (s) => foundry.utils.escapeHTML(String(s ?? ""));
 const sys = () => game.system.id;
@@ -231,6 +232,22 @@ export async function focusDamage() {
   }
 }
 
+/**
+ * «Чекаю на тебе» for the GM (author, 2026-12-02, mockup А; Fable R6): beside ▶ an amber chip with the number of attack rows
+ * no player has answered yet, the names in its tooltip; hidden while none waits. The same source as the players' (the GM
+ * owns every row); updated in place on `pustWaiting`, the panel isn't redrawn.
+ */
+function waitChip(el, list = waitingNow()) {
+  const rows = list.filter((it) => it.kind === "dodge");
+  const names = [...new Set(rows.map((it) => it.name).filter(Boolean))];
+  el.hidden = !rows.length;
+  el.querySelector("b").textContent = String(rows.length);
+  el.title = rows.length ? `Чекають на уникнення: ${names.join(", ")}. ▶ застосує кинуті уникнення; некинуті лишаться.` : "";
+  el.setAttribute("aria-label", rows.length ? `Чекають на уникнення: ${rows.length}` : "");
+}
+const WAIT_CHIP = `<span class="pust-md-bwait" hidden><i class="fa-solid fa-hourglass-half"></i><b>0</b></span>`;
+Hooks.on("pustWaiting", ({ items }) => { for (const el of document.querySelectorAll("#pust-mapdock .pust-md-bwait")) waitChip(el, items); });
+
 /** «Коло й Доля»: the round and the GM's Fate tokens of this scene */
 function roundHtml(scene, lite = false) {
   const round = Math.max(1, flagNow(scene, "battleRound", 1));
@@ -242,6 +259,7 @@ function roundHtml(scene, lite = false) {
       <button type="button" class="pust-md-barrow" data-battle="round" data-step="-1" ${round > 1 ? "" : "disabled"} title="Попереднє коло" aria-label="Попереднє коло"><i class="fa-solid fa-caret-left"></i></button>
       <span class="pust-md-bnum" title="Коло дій">${round}</span>
       <button type="button" class="pust-md-barrow pust-md-bnext" data-battle="round" data-step="1" title="Наступне коло: спершу діють гравці, потім Доглядач робить хід і переміщує одного НІПа" aria-label="Наступне коло"><i class="fa-solid fa-caret-right"></i></button>
+      ${WAIT_CHIP}
     </div>`;
   return `<div class="pust-md-brf">${roundRow}
     <div class="pust-md-bround">
@@ -400,6 +418,7 @@ export async function redrawBattlePanel() {
     const body = sec.querySelector(".pust-md-body");
     if (body.contains(document.activeElement) && document.activeElement.matches("input")) continue; // not over typing
     body.innerHTML = await bodyHtml(lite);
+    for (const el of body.querySelectorAll(".pust-md-bwait")) waitChip(el); // «Чекаю на тебе» (2026-12-02)
   }
 }
 
