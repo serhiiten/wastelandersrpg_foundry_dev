@@ -53,6 +53,7 @@ async function pickTargetCons(key, slots) {
       { action: "cancel", label: "Скасувати" },
     ],
     rejectClose: false,
+    modal: true, // a click on the sheet must not hide it behind (live test 2026-12-02): the sheet's actions wait for it
   });
   return r === "cancel" ? null : r;
 }
