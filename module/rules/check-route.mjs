@@ -77,6 +77,21 @@ export function waitsForAction({ last = null, fxDone = false, blast = false, spl
  * sent to that very row, still open; the check owed for 0 HP whose roll is the one kept on the character and not yet written.
  * @param {{preset:object, last:object|null, pend?:{msg:string,row:string}|null, sent?:object|null, rowOpen?:boolean, koTime?:number|null}} o
  */
+/**
+ * What the dock's «Зробити перевірку» does (author, 2026-12-02, mockup 1А; reviewer's вада 2): "close", "open" (the item waiting),
+ * "asWas" (the panel as it was, the item in the strip over it) or "toggle" (nothing waits: the plain panel opens or closes).
+ * Open: closes when it shows the item, or holds a result still to act on, or would only keep the item's result as it is, or
+ * the item is an avoidance this character has rolled already («Інша перевірка» and another kind chosen after it: the roll is
+ * on the card, nothing is left to roll — pressing again closes, nothing is redrawn in place).
+ * @param {{rendered:boolean, it:object|null, shows?:boolean, sameActor?:boolean, held?:boolean, keeps?:boolean}} o
+ */
+export function dockAction({ rendered = false, it = null, shows = false, sameActor = false, held = false, keeps = false } = {}) {
+  if (!it) return rendered ? "close" : "toggle";
+  const rolled = it.kind === "dodge" && it.status === "rolled";
+  if (rendered) return shows || (sameActor && (held || keeps || rolled)) ? "close" : "open";
+  return held ? "asWas" : "open";
+}
+
 export function samePreset({ preset = {}, last = null, pend = null, sent = null, rowOpen = false, koTime = null } = {}) {
   if (!last || !preset?.type) return false;
   if (preset.type === "dodge") return last.type === "dodge" && !!pend && !!sent && sent.msg === pend.msg && sent.row === pend.row

@@ -155,6 +155,21 @@ export const dodgeRollsNow = (sent, msg, row, last = undefined) => !(sent && sen
   && (last === undefined || (last?.type === "dodge" && last.time === sent.time)));
 
 /**
+ * A roll that answers nothing (dispatcher, 2026-12-02, reviewer's вада 1): an avoidance rolled after «Інша перевірка» while its
+ * attack's row is rolled already (Ж1: never rolled again), or a second «Отримання наслідків» while the first one is kept and not
+ * written (koRollFrom keeps the first). No aspect, no «Щасливець», no Fate token on it: the line says why.
+ * @param {{last:object|null, sent:{time:number}|null, boundStatus:string|null, koTime:number|null}} o  `boundStatus` — the
+ *   status of the attack's row the panel is bound to; `koTime` — the time of the consequence roll kept on the character
+ * @returns {string} the line, or "" when the roll counts
+ */
+export function deadRollNote({ last = null, sent = null, boundStatus = null, koTime = null } = {}) {
+  if (!last) return "";
+  if (last.type === "dodge" && boundStatus && boundStatus !== "wait" && sent?.time !== last.time) return "Цей кидок не йде в атаку: її вже кинуто.";
+  if (last.type === "consq" && koTime != null && koTime !== last.time) return "Цей кидок не рахується: наслідки вже кинуто.";
+  return "";
+}
+
+/**
  * The row an avoidance roll answers (Fable Б3 / Ж1, 2026-12-02). A new roll answers only a row still waiting: the bound one,
  * else the character's newest waiting row, else none (a rolled row is never rolled again). The same roll changed (an aspect,
  * «Щасливець») answers the row it was sent to, never another one.

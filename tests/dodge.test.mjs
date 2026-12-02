@@ -103,5 +103,19 @@ eq(D.rolledRows(mixed).map(([id]) => id), ["r1", "r2"], "only the rolled open ro
 eq(D.answerRow(mixed.rows.r1, { op: "apply" }).deal, "half", "a rolled 10–14 settles at half");
 eq(D.answerRow(mixed.rows.r2, { op: "apply" }).deal, "full", "a rolled 9− settles in full");
 
+// a roll that answers nothing (dispatcher, 2026-12-02, reviewer's вада 1): no aspect, no token, the line says why
+const ATK = "Цей кидок не йде в атаку: її вже кинуто.", KO = "Цей кидок не рахується: наслідки вже кинуто.";
+const dg = { type: "dodge", verdict: 1, time: 9 };
+eq(D.deadRollNote({ last: dg, sent: { time: 7 }, boundStatus: "rolled" }), ATK, "an avoidance after «Інша перевірка», its row rolled: dead");
+eq(D.deadRollNote({ last: dg, sent: { time: 7 }, boundStatus: "half" }), ATK, "its row settled: dead");
+eq(D.deadRollNote({ last: dg, sent: { time: 9 }, boundStatus: "rolled" }), "", "the roll sent to the row: counts (aspect allowed)");
+eq(D.deadRollNote({ last: dg, sent: { time: 7 }, boundStatus: "wait" }), "", "the row still waits: counts");
+eq(D.deadRollNote({ last: dg, sent: null, boundStatus: null }), "", "an avoidance with no attack bound: an ordinary check");
+eq(D.deadRollNote({ last: { type: "attack", verdict: 1, time: 9 }, sent: { time: 7 }, boundStatus: "rolled" }), "", "another kind: counts");
+eq(D.deadRollNote({ last: { type: "consq", verdict: 1, time: 9 }, koTime: 5 }), KO, "a second consequence roll, the first kept: dead");
+eq(D.deadRollNote({ last: { type: "consq", verdict: 1, time: 5 }, koTime: 5 }), "", "the kept consequence roll itself: counts");
+eq(D.deadRollNote({ last: { type: "consq", verdict: 1, time: 9 }, koTime: null }), "", "nothing kept: counts");
+eq(D.deadRollNote({ last: null, koTime: 5 }), "", "no roll: nothing");
+
 console.log(`dodge: ${checks - failures}/${checks} passed`);
 if (failures) process.exit(1);

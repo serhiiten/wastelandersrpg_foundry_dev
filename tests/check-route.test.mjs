@@ -1,6 +1,6 @@
 // The check panel's small rules (author, 2026-11-22, package П1; module/rules/check-route.mjs).
 // Run: node tests/check-route.test.mjs
-import { keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../module/rules/check-route.mjs";
+import { dockAction, keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../module/rules/check-route.mjs";
 import * as Core from "../module/rules/core.mjs";
 import { createLogic } from "../module/rules/logic.mjs";
 
@@ -83,6 +83,21 @@ ok(!samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, t
 ok(!samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, time: 5 }, koTime: null }), "nothing kept (a second fall): a new one");
 ok(!samePreset({ preset: { type: "consq" }, last: { type: "consq", verdict: 1, time: 5 }, koTime: 4 }), "another roll kept: a new one");
 ok(!samePreset({ preset: { attr: "VP" }, last: dl }), "a sheet's attribute: never the same");
+
+// 2026-12-02 (mockup 1А; reviewer's вада 2): what the dock's «Зробити перевірку» does
+const IT = { kind: "dodge", msg: "m", row: "r0", actor: "A" };
+ok(dockAction({ rendered: false, it: null }) === "toggle", "nothing waits, closed: the plain panel opens");
+ok(dockAction({ rendered: true, it: null }) === "close", "nothing waits, open: closes");
+ok(dockAction({ rendered: false, it: IT }) === "open", "an attack waits, closed: its avoidance opens");
+ok(dockAction({ rendered: false, it: IT, held: true }) === "asWas", "a result to act on, closed: the panel as it was");
+ok(dockAction({ rendered: true, it: IT, shows: true }) === "close", "open on the waiting avoidance: closes");
+ok(dockAction({ rendered: true, it: IT, sameActor: true, held: true }) === "close", "open as it was (an unfinished result): closes");
+ok(dockAction({ rendered: true, it: IT, sameActor: true, keeps: true }) === "close", "«Інша перевірка» after the rolled avoidance: closes, no redraw");
+ok(dockAction({ rendered: true, it: IT, sameActor: true }) === "open", "open on another check, the attack not rolled: opens its avoidance");
+ok(dockAction({ rendered: true, it: { ...IT, status: "rolled" }, sameActor: true }) === "close", "another kind chosen after the avoidance rolled (result gone): closes");
+ok(dockAction({ rendered: true, it: { ...IT, kind: "consq", status: "rolled" }, sameActor: true }) === "open", "a consequence rolled, not written: opens to write it");
+ok(dockAction({ rendered: false, it: { ...IT, status: "rolled" } }) === "open", "closed, the avoidance rolled: opens it (its result)");
+ok(dockAction({ rendered: true, it: IT, sameActor: false, held: true, keeps: true }) === "open", "another character shown: opens the waiting one");
 
 console.log(failures ? `check-route: ${failures} of ${checks} FAILED` : `check-route: all ${checks} passed`);
 process.exit(failures ? 1 : 0);

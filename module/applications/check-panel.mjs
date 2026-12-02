@@ -15,7 +15,7 @@ import { attackMode, choiceEmpOnly, damageEffects, dieSides, dieTypes, isDamageE
 import { atkIgnores, atkIgnoreN, applyParts } from "../rules/battle.mjs";
 import { clearTargets, sendBlast, sendDamage, sendEffects, sendSplitDamage } from "./apply-damage.mjs";
 import { chipsLeft, directedHalf, isBlast, spendOne, DIRECTED } from "../rules/grenade-fail.mjs";
-import { keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../rules/check-route.mjs";
+import { dockAction, keepTargets, presetIndexOf, presetKey, presetOfWeapon, routeOf, samePreset, unfinished, waitsForAction } from "../rules/check-route.mjs";
 import { clampShare, effectTargetIdle, evenSplit, splitBlock, splitLeft } from "../rules/damage-split.mjs";
 import { offer as fxOffer, effectOf, effectText, toggle as fxToggle, keep as fxKeep, hitFx } from "../rules/attack-effects.mjs";
 import { activeCover, isCoverText } from "../rules/cover.mjs";
@@ -23,7 +23,7 @@ import { koRollFrom } from "../rules/battle-health.mjs";
 import { pendOf, answerPending, openRowOf, waitRowOf } from "./pending-attack.mjs";
 import { waitingNow, providerOf } from "./waiting.mjs";
 import { pickWait } from "../rules/waiting.mjs";
-import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow, dodgeTarget } from "../rules/dodge.mjs";
+import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow, dodgeTarget, deadRollNote } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
 import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, koRollLast, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
 import { checkFlag } from "../rules/gm-move-alert.mjs";
@@ -271,13 +271,15 @@ function heldAction(actor, it = null) {
  * the item in the strip over it. Pressed again while it shows the item or that result, it closes.
  */
 export async function dockPress(it, rect) {
-  if (DOCKED?.rendered) {
-    if (!it || DOCKED.shows(it) || (DOCKED.actor?.uuid === it.actor && heldAction(DOCKED.actor, it))) return DOCKED.close();
-    return providerOf(it)?.open?.(it);
-  }
-  if (!it) return toggleDockCheck(rect);
-  const actor = it.actor ? await fromUuid(it.actor) : null;
-  if (actor && heldAction(actor, it)) return openCheckPanel(actor);
+  const rendered = !!DOCKED?.rendered;
+  const sameActor = rendered && !!it && DOCKED.actor?.uuid === it.actor;
+  const actor = !it ? null : sameActor ? DOCKED.actor : it.actor ? await fromUuid(it.actor) : null;
+  const act = dockAction({ rendered, it, shows: rendered && !!it && DOCKED.shows(it), sameActor,
+    held: !!actor && heldAction(actor, it),
+    keeps: sameActor && DOCKED.keepsFor(it.kind === "consq" ? { type: "consq" } : { type: "dodge" }, it.msg ? { msg: it.msg, row: it.row } : null) });
+  if (act === "close") return DOCKED.close();
+  if (act === "toggle") return toggleDockCheck(rect);
+  if (act === "asWas") return openCheckPanel(actor);
   return providerOf(it)?.open?.(it);
 }
 
@@ -448,7 +450,9 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     // «Повністю» here too (author, 2026-12-02, R2): the full damage without rolling, while no roll is on its way (Fable 8)
     else if (row.status === "wait") tail = `<button type="button" class="pust-pendbar-full" data-pend-take title="Отримати повну шкоду без кидка уникнення">Повністю</button><span class="pust-pendbar-st">Кидай уникнення ${ATTR_SHORT[pend.attr] ?? "ВП"} або прийми всю шкоду.</span>`;
     else if (row.status === "rolled") tail = `<button type="button" class="btn rust pust-pendbar-go pust-waits" data-pend-apply>${esc(rowDeal(pend, row).label)}</button>`
-      + `<span class="pust-pendbar-st">Або виклич аспект: шкоду за новим результатом буде застосовано одразу.</span>`;
+      // the aspect's promise only while the panel's result is the roll sent to this row (reviewer's вада 1)
+      + (R.last?.type === "dodge" && this.#sent?.msg === p.msg?.id && this.#sent?.row === id && this.#sent?.time === R.last.time
+        ? `<span class="pust-pendbar-st">Або виклич аспект: шкоду за новим результатом буде застосовано одразу.</span>` : "");
     else tail = `<span class="pust-pendbar-st">${esc(rowText(row, pend.attr))}</span>`;
     return `<div class="pust-pendbar${rowClosed(row) ? " done" : ""}"><i class="fa-solid fa-shield-halved"></i><span>${what}</span>${tail}</div>`;
   }
@@ -703,13 +707,24 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
    * the verdict «Записати наслідок» (A6), «Медична допомога» / «Ремонт» / «Лікування наслідків» on the target (A7)
    */
   #near = [];
+  /** The line of a roll that answers nothing (deadRollNote: an avoidance over a rolled attack, a second consequence roll) */
+  #deadNote(L) {
+    if (this.actor.pustTourDemo) return "";
+    const last = this.#load(L).last ?? null;
+    const b = this.#pend ? pendOf(game.messages.get(this.#pend.msg))?.rows?.[this.#pend.row] : null;
+    return deadRollNote({ last, sent: this.#sent, boundStatus: b && b.actor === this.actor.uuid ? b.status : null,
+      koTime: koRollLast(this.actor)?.time ?? null });
+  }
   async #healthBlocks(html, L) {
     const last = L.R.last;
     this.#near = [];
+    // the invoke row frozen with a line under it (a result applied; a roll that answers nothing)
+    const freeze = (h, why) => h.replace(/(<div class="rasp">[\s\S]*?<\/label>)/, (m) => `${m.replace(/<button /g, "<button disabled ").replace(/<input /g, "<input disabled ")}<small>${why}</small>`);
+    const dead = this.#deadNote(L);
     // «Отримання наслідків» rolled for a fall to 0 HP, not written, and this panel has no roll of its own for it (F5, another
     // window): the block «Записати наслідок» from the roll kept on the character (Fable 12), over the panel
     const kept = this.#koLast(L);
-    if (kept) return `${consqHtml(consqOffer(this.actor, kept), "")}${html}`;
+    if (kept) return `${consqHtml(consqOffer(this.actor, kept), "")}${dead ? freeze(html, dead) : html}`;
     if (!last) return html;
     if (!this.actor.pustTourDemo) {
       try { this.#near = await nearbyFor(this.actor); } catch (e) { console.warn(e); }
@@ -719,9 +734,8 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (chips) html = html.replace(/(<div class="rasp">[\s\S]*?)(<label class="tog"><input type="checkbox" id="r-spend")/, (m, a, b) => `${a}${chips}${b}`);
     const done = hxDone(this.actor.uuid, last);
     // the result applied (П2, Fable П-4): the roll is frozen — no aspect invoked on it any more
-    if (done) {
-      html = html.replace(/(<div class="rasp">[\s\S]*?<\/label>)/, (m) => `${m.replace(/<button /g, "<button disabled ").replace(/<input /g, "<input disabled ")}<small>Результат уже застосовано: аспект викликати не можна.</small>`);
-    }
+    if (done) html = freeze(html, "Результат уже застосовано: аспект викликати не можна.");
+    else if (dead) html = freeze(html, dead);
     // the choices in the block survive its rebuild on a new target (Fable П-6)
     const box = this.element?.querySelector?.(".pust-hx");
     // kept by the roll, so a target without the field in between (none, a robot) doesn't lose them
@@ -1289,7 +1303,7 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
         const { st: pst, L: pL } = evaluate(this.actor);
         const plast = this.#load(pL).last, perks = compute(pst).allPerks || [], pc = pst.chem || {};
         const btn = (id, html, tip) => `<button type="button" class="btn sm pust-perkre" data-perkre="${id}" title="${esc(tip)}">${html}</button>`;
-        const perkBtns = (luckOffer(plast, perks, isUsed(USE_BY_ID.lucky, pc))
+        const perkBtns = (luckOffer(plast, perks, isUsed(USE_BY_ID.lucky, pc)) && !this.#deadNote(pL)
           ? btn("lucky", "Щасливець<br>+1 ступінь", "Щасливець, раз за сесію: підвищити результат цієї перевірки на один ступінь. ОД за невдачу тоді не буде.") : "")
           + (kickOffer(plast, perks, isUsed(USE_BY_ID.kick, pc))
             ? btn("kick", "Бісова штуковина!<br>перекинути", "Бісова штуковина!, раз за сцену: повністю перекинути цю перевірку зламу замка чи комп'ютера (гучно). Рахується лише новий кидок: ОД за цей забирається.") : "");
@@ -1378,6 +1392,8 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
     if (kind === "click" && ["aspect", "modasp", "sitasp", "nearasp", "luck"].includes(key) || perkId) {
       const { L } = evaluate(this.actor);
       if (this.#load(L).last?.hx) { notify.warn("Результат уже застосовано: змінити його не можна."); return this.render(); }
+      const dead = this.#deadNote(L);
+      if (dead) { notify.warn(dead); return this.render(); }
       if (key === "sitasp" && isCoverText(this.actor.system?.situational?.[+el.dataset?.v]?.name)) { notify.warn("Прикриття діє лише на уникнення шкоди."); return this.render(); }
     }
     await runAction(this.actor, (st, L) => {

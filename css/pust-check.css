@@ -126,6 +126,8 @@
 .pust-roller .rfx ul, .pust-roller .rperk { margin: 0; padding-left: 18px; }
 .pust-roller .rasp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; border-top: 1px dashed var(--pu-steel-3); padding-top: 7px; }
 .pust-roller .rasp .tog { color: #cfe9d2; }
+/* the hints under the invoke row («Уже критичний успіх…», «Цей кидок не йде в атаку…»): not below 12 px (ui-rules V6; 2026-12-02) */
+.pust-roller .rasp > small { font-size: 12px; }
 .pust-roller .rxp { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 8px; border-radius: 3px; background: rgba(255,216,74,.14); border: 1px solid rgba(255,216,74,.4); color: var(--pu-amber); }
 .pust-roller .rxp.good { background: rgba(61,255,71,.1); border-color: rgba(61,255,71,.35); color: var(--pu-green); }
 .pust-roller .rxp small { font-size: 12px; }
