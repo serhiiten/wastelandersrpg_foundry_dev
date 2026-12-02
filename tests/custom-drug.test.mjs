@@ -251,6 +251,21 @@ for (const n of [1, 2, 3]) {
   const s7 = setup(R([{ k: "attr", attr: "SL" }, { k: "hydra" }]));
   s7.L.useItem(0);
   eq(s7.st.other[0].q, "8", "attribute + hydra with no consequence: taken (the attribute, the addiction roll)");
+  // stimpak + Гідра: the stimpak's daily limit doesn't stop it (author's decision through the dispatcher, 2026-12-02) — the HP
+  // part gives nothing after the limit, the consequence is still healed
+  const s8 = setup(R([{ k: "stim" }, { k: "hydra" }]));
+  s8.st.cons = { l: "", m: "вивих", m2: "", h: "" };
+  s8.L.chem().uses[NAME] = 5;
+  s8.L.useItem(0);
+  eq([s8.st.other[0].q, !!s8.st.consAt?.m?.fast], ["8", true], "stimpak + hydra past the stimpak's daily limit: taken, the consequence healed");
+  // a designer drug saved before (its def has no fastHeal): the reminder as before, nothing healed by itself (П9)
+  const old = recipeToDef(R([{ k: "hydra" }]));
+  delete old.fastHeal; old.info = "Ефект «Гідра»: Обери один наслідок фізичної шкоди, познач його як вилікуваний і перейменуй.";
+  const s9 = setup(R([{ k: "dmg" }]));
+  s9.st.customDrugs = [{ n: NAME, def: old }];
+  s9.st.cons = { l: "", m: "вивих", m2: "", h: "" };
+  s9.L.useItem(0);
+  eq([s9.st.other[0].q, s9.st.consT.m, /Обери один наслідок фізичної шкоди/.test(s9.L.chem().last)], ["8", false, true], "an old designer def: the reminder, nothing healed");
 }
 
 // ---- the reminders ----
@@ -259,7 +274,7 @@ for (const n of [1, 2, 3]) {
   const { L } = setup(R([{ k: "perkC", perk: pk }, { k: "hydra" }, { k: "adrenalin" }, { k: "armor" }]));
   L.useItem(0);
   const last = L.chem().last;
-  ok(last.includes(pk) && /Немає наслідку, який могла б вилікувати/.test(last) && /Адреналін/.test(last), "the log carries the perk's and the others' reminders, hydra's own line");
+  ok(last.includes(pk) && last.includes("Лікувати нічого: немає непролікованого наслідку.") && !/могла б/.test(last) && /Адреналін/.test(last), "the log carries the perk's and the others' reminders, the designer drug's neutral line");
   const s2 = setup(R([{ k: "armor" }], [{ k: "consH" }]));
   s2.L.useItem(0);
   ok(/тяжкий ментальний чи фізичний наслідок/.test(s2.L.chem().last), "the consequence reminder");

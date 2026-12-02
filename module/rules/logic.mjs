@@ -256,7 +256,8 @@ function useItem(i){
   }
   if(D.eff && !dup){ const v0=effAttr(d,'VTR'); addEff({t:D.eff.t, attr:D.eff.attr, floor:D.eff.floor, armor:D.eff.armor, psi:D.eff.psi, dmg:D.eff.dmg, half:D.eff.half}); const v1=effAttr(d,'VTR');
     if(v1!==v0){ const e=(D.day?c.day:c.scene).slice(-1)[0]; const n=3*(v1-v0); e.hpTemp=n; e.t+=', '+(n>0?'+':'−')+Math.abs(n)+' до максимуму ОЗ'; const nm=hpMaxNow(d); if(n>0){ cur+=n; } else { cur=Math.min(cur, nm); } st.hpCur=String(cur); msgs.push('Витривалість '+(n>0?'вища':'нижча')+' — максимум ОЗ '+(n>0?'+':'−')+Math.abs(n)+' до кінця дії'+(n<0?' (поточні ОЗ не вищі за новий максимум)':'')+'.'); } if(!D.heal) msgs.push(key+': '+D.eff.t+(D.day?' (до кінця дня)':longer?' (дві сцени)':' (до кінця сцени)')+'.'); }
-  if(D.fastHeal){ msgs.push(fk ? fastHeal(fk) : 'Немає наслідку, який могла б вилікувати '+key+'.'); delete o.cons; }
+  // нічого лікувати: Гідра й Меланжева (жіночий рід) — затверджений текст; дизайнерські — нейтральний (диспетчер, 2026-12-02)
+  if(D.fastHeal){ msgs.push(fk ? fastHeal(fk) : (key==='Гідра'||key==='Меланжева кислота') ? 'Немає наслідку, який могла б вилікувати '+key+'.' : 'Лікувати нічого: немає непролікованого наслідку.'); delete o.cons; }
   if(D.hpDice && !dup){ const rolls=Array.from({length:D.hpDice},()=>rnd(6)); const r=rolls.reduce((a,b)=>a+b,0);
     addEff({t:'+'+r+' до максимуму ОЗ', hpTemp:r}); cur+=r; st.hpCur=String(cur);
     msgs.push(key+': '+D.hpDice+'d6 = '+rolls.join(' + ')+' — максимум ОЗ +'+r+' (і поточні ОЗ +'+r+') до кінця сцени.'); }

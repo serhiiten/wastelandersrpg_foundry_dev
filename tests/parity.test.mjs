@@ -353,6 +353,36 @@ const consRedSteps = () => [
   withState({ cons: { l: "", m: "Перелом", m2: "", h: "" }, consRed: { m: 3 }, hpRed: 4 }, "consRed: наслідок є", (S) => S.act("step", { k: "hpCur", d: "-1" }), (C) => C.act("step", { k: "hpCur", d: "-1" })),
 ];
 
+// Гідра й Меланжева кислота (author, 2026-12-02): the list «який наслідок», the use, the clocks, the untick and the erased name
+const HYD = (cons, consT = {}, consAt, drug = "Гідра") => ({
+  species: "human", feats: [], cons: { l: "", m: "", m2: "", h: "", ...cons }, consT: { l: false, m: false, m2: false, h: false, ...consT },
+  ...(consAt ? { consAt } : {}), other: [{ n: drug, q: "2", note: "" }],
+});
+const hydraSteps = () => {
+  const three = { l: "Синець", m: "Вивих", h: "Опік" };
+  const use = (k) => ({ html: (S) => { if (k) S.change("other.0.cons", k); S.act("chem-use", { i: "0" }); }, foundry: (C) => { if (k) C.setField("other.0.cons", k); C.act("chem-use", { i: "0" }); } });
+  const W = (prep, name, k, then = []) => withState(prep, name,
+    (S) => { use(k).html(S); then.forEach((a) => S.act(a)); },
+    (C, L, st) => { use(k).foundry(C); then.forEach((a) => C.act(a)); });
+  return [
+    W(HYD(three), "Гідра: кілька без вибору"),
+    W(HYD(three), "Гідра: легкий", "l"),
+    W(HYD(three), "Гідра: середній, сцена", "m", ["chem-scene"]),
+    W(HYD(three), "Гідра: середній, дві сцени", "m", ["chem-scene", "chem-scene"]),
+    W(HYD(three), "Гідра: середній, день", "m", ["chem-day"]),
+    W(HYD(three), "Гідра: тяжкий, сцена й сесія", "h", ["chem-scene", "chem-session"]),
+    W(HYD(three), "Гідра: тяжкий, скинути", "h", ["chem-reset", "chem-scene"]),
+    W(HYD({ m: "Вивих" }, { m: true }), "Гідра: нічого лікувати", null),
+    W(HYD({ m: "Вивих", h: "Опік" }), "Гідра: застарілий m2", "m2"),
+    W(HYD({ l: "Тремор", h: "Параноя" }, {}, undefined, "Меланжева кислота"), "Меланжева: легкий", "l"),
+    W(HYD({ l: "Тремор", h: "Параноя" }, {}, undefined, "Меланжева кислота"), "Меланжева: тяжкий", "h", ["chem-session"]),
+    withState(HYD({ m: "Вивих" }, { m: true }, { m: { scene: 0, session: 1, fast: true } }), "Гідра: зняв галочку", (S) => S.change("consT.m", false, { type: "checkbox" }), (C) => C.setField("consT.m", false, { type: "checkbox" })),
+    withState(HYD({ m: "Вивих" }, { m: true }, { m: { scene: 0, session: 1, fast: true } }), "Гідра: стерто назву, новий, галочка",
+      (S) => { S.change("cons.m", ""); S.change("cons.m", "Струс"); S.change("consT.m", true, { type: "checkbox" }); },
+      (C) => { C.setField("cons.m", ""); C.setField("cons.m", "Струс"); C.setField("consT.m", true, { type: "checkbox" }); }),
+  ];
+};
+
 function stepsFor(st) {
   const steps = [
     act("gender", { v: "f" }), act("roll-name"), act("roll-asp", { i: "1" }), act("roll-detail"), act("roll-species"),
@@ -379,7 +409,7 @@ function stepsFor(st) {
     },
   ];
   st.other.forEach((o, i) => { if (R.drugOf(o.n)) steps.push(act("chem-use", { i: String(i) })); });
-  steps.push(...skillSteps(st), ...endSteps(), ...consRedSteps());
+  steps.push(...skillSteps(st), ...endSteps(), ...consRedSteps(), ...hydraSteps());
   // «Застосувати» of every perk use the character has (row 3.2): the state and the mark; the HTML sheet's toast and the
   // result on its card stand for Foundry's chat card, so the messages aren't compared
   for (const u of usesFor(st)) if (!u.show) steps.push({ ...act("perk-use", { id: u.id }), skipToasts: true }, act("perk-free", { id: u.id }));
