@@ -14,7 +14,7 @@ import { askGM, answerGM } from "../helpers/gm-request.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { sharedGet } from "../helpers/scene-shared.mjs";
 import { pendRows, answerRow, statesLand, rowText, rowDeal, openRows, rolledRows, rowClosed, dodgeAttr, ATTR_SHORT } from "../rules/dodge.mjs";
-import { dodgeWaits, dodgeBar } from "../rules/waiting.mjs";
+import { dodgeWaits, dodgeBar, dodgeMoreText } from "../rules/waiting.mjs";
 import { registerWaitProvider } from "./waiting.mjs";
 
 const SOCKET = () => `system.${game.system.id}`;
@@ -286,14 +286,13 @@ registerWaitProvider({
     const d = dodgeBar(it, more);
     const pend = pendOf(game.messages.get(it.msg)), row = pend?.rows?.[it.row];
     if (!row) return null;
-    const many = (n) => (n % 10 === 1 && n % 100 !== 11 ? "атака чекає" : [2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? "атаки чекають" : "атак чекають");
     return {
       head: d.head, who: d.who, n: d.dmg, unit: `шкоди${d.half ? " (½ з ефекту)" : ""}`,
       note: d.act === "apply" ? rowText(row, pend.attr) : "",
       buttons: d.act === "apply" ? [{ act: "apply", label: rowDeal(pend, row).label, main: true }]
         : [{ act: "dodge", label: `Уникнути ${d.attr}`, main: true, icon: "fa-person-running", tip: `Кинути уникнення ${d.attr} одразу: результат — у цій панелі` },
           ...(d.full ? [{ act: "take", label: "Повністю", tip: "Отримати повну шкоду без кидка уникнення" }] : [])],
-      moreText: more > 0 ? `Ще ${more} ${many(more)} на уникнення.` : "",
+      moreText: dodgeMoreText(more),
     };
   },
   act: (it, action) => (action === "dodge" ? openOn(it, true) : ["take", "apply"].includes(action) ? answerPending(it.msg, it.row, { op: action }) : null),

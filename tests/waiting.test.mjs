@@ -1,7 +1,7 @@
 // «Чекаю на тебе» outside the chat (author, 2026-12-02; module/rules/waiting.mjs): the attacks that wait for this user,
 // their order, what counts as a change, when the sound may play, the dock's words and the strip's data.
 // Run: node tests/waiting.test.mjs
-import { dodgeWaits, mergeWaits, waitDiff, waitSig, dockLine, dodgeBar, consqWaits, consqBar, waitCount, pickWait } from "../module/rules/waiting.mjs";
+import { dodgeWaits, mergeWaits, waitDiff, waitSig, dockLine, dodgeBar, consqWaits, consqBar, waitCount, pickWait, dodgeMoreText, dodgesBesides } from "../module/rules/waiting.mjs";
 
 let failures = 0, checks = 0;
 const ok = (c, m) => { checks++; if (!c) { failures++; console.log("FAIL " + m); } };
@@ -109,6 +109,25 @@ eq(dodgeBar({ ...w[0], src: "" }).who, "Ворог", "strip: a nameless attacker
   eq(pickWait(L, "attack").it.key, "m|r0", "pickWait: over another check the newest");
   eq(pickWait([cq], "consq"), { it: null, more: 0 }, "pickWait: the panel already on it — no strip");
   eq(dockLine([{ kind: "consq", key: "x", n: 21, status: "wait" }]), "Нуль ОЗ · чекає 21 перевірка наслідків", "dock: 21 — the verb agrees");
+}
+
+// check-nits вада 2 (option А): the avoidance's own strip counts the other attacks waiting; the words as the strip over
+// another check said them (pending-attack.mjs)
+{
+  ok(dodgeMoreText(0) === "", "none besides: no line");
+  ok(dodgeMoreText(1) === "Ще 1 атака чекає на уникнення.", "1 → атака чекає");
+  ok(dodgeMoreText(3) === "Ще 3 атаки чекають на уникнення.", "3 → атаки чекають");
+  ok(dodgeMoreText(5) === "Ще 5 атак чекають на уникнення.", "5 → атак чекають");
+  ok(dodgeMoreText(11) === "Ще 11 атак чекають на уникнення." && dodgeMoreText(21) === "Ще 21 атака чекає на уникнення.", "11 / 21");
+  const L2 = [
+    { kind: "dodge", msg: "X", row: "r0", status: "rolled" },
+    { kind: "dodge", msg: "Y", row: "r0", status: "wait" },
+    { kind: "consq", msg: null, row: null },
+  ];
+  ok(dodgesBesides(L2, "X", "r0") === 1, "X rolled and bound, Y waiting: 1 more (the bug: the panel showed none)");
+  ok(dodgesBesides(L2, "Y", "r0") === 1 && dodgesBesides(L2, "Z", "r0") === 2, "the check owed is not counted");
+  ok(dodgesBesides([{ kind: "dodge", msg: "X", row: "r1" }], "X", "r0") === 1, "another row of the same card counts");
+  ok(dodgesBesides(null, "X", "r0") === 0, "nothing waiting");
 }
 
 console.log(failures ? `${failures} of ${checks} checks FAILED` : `${checks}/${checks} checks passed`);

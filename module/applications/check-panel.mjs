@@ -22,7 +22,7 @@ import { activeCover, isCoverText } from "../rules/cover.mjs";
 import { koRollFrom } from "../rules/battle-health.mjs";
 import { pendOf, answerPending, openRowOf, waitRowOf } from "./pending-attack.mjs";
 import { waitingNow, providerOf } from "./waiting.mjs";
-import { pickWait } from "../rules/waiting.mjs";
+import { dodgeMoreText, dodgesBesides, pickWait } from "../rules/waiting.mjs";
 import { rowTotal, rowDeal, rowClosed, rowText, ATTR_SHORT, aspectSettles, dodgeRollsNow, dodgeTarget, deadRollNote } from "../rules/dodge.mjs";
 import { checkPenalty, spendCheckStates } from "./states.mjs";
 import { nearbyFor, nearbyHtml, spendNearby, consqOffer, consqHtml, consqWrite, koRollLast, medOffer, medHtml, medPress, healGate } from "./battle-health.mjs";
@@ -454,6 +454,10 @@ class CheckPanel extends HandlebarsApplicationMixin(ApplicationV2) {
       + (R.last?.type === "dodge" && this.#sent?.msg === p.msg?.id && this.#sent?.row === id && this.#sent?.time === R.last.time
         ? `<span class="pust-pendbar-st">Або виклич аспект: шкоду за новим результатом буде застосовано одразу.</span>` : "");
     else tail = `<span class="pust-pendbar-st">${esc(rowText(row, pend.attr))}</span>`;
+    // the other attacks waiting for this character's avoidance (check-nits вада 2, option А; the author, 2026-12-02): the bound
+    // one first, then the panel moves on to the next by itself
+    const more = dodgeMoreText(dodgesBesides(waitingNow(this.actor.uuid), p.msg?.id, id));
+    if (more) tail += `<span class="pust-pendbar-st pust-pendbar-more">${esc(more)}</span>`;
     return `<div class="pust-pendbar${rowClosed(row) ? " done" : ""}"><i class="fa-solid fa-shield-halved"></i><span>${what}</span>${tail}</div>`;
   }
 

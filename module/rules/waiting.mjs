@@ -120,6 +120,19 @@ export function pickWait(list, panelType, checkOf = (x) => x.kind) {
   return { it, more: it ? rest.filter((x) => x.kind === it.kind).length - 1 : 0 };
 }
 
+/** «Ще N атак чекають на уникнення.» under a strip (the strip over another check; the avoidance's own strip, check-nits вада 2) */
+export function dodgeMoreText(n) {
+  return n > 0 ? `Ще ${n} ${few(n, "атака чекає", "атаки чекають", "атак чекають")} на уникнення.` : "";
+}
+
+/**
+ * The other attacks waiting for this character's avoidance besides the one its panel is bound to (author, 2026-12-02,
+ * check-nits вада 2, option А): the bound one rolled and not applied hid them — the dock said «чекають 2», the panel one.
+ */
+export function dodgesBesides(list, msg, row) {
+  return (list ?? []).filter((x) => x.kind === "dodge" && !(x.msg === msg && x.row === row)).length;
+}
+
 /** The verdicts' names (logic.mjs VERDICTS) */
 const VERDICT_NAME = ["Невдача", "Частковий успіх", "Успіх", "Критичний успіх"];
 
