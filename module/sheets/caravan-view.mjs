@@ -179,7 +179,10 @@ export function buildCaravanView(S, L, ui = {}) {
         return n > 0 ? { buy: n, buyShort: n > caps, buyTip: n > caps ? `У бюджеті бракує ${n - caps}(к): треба ${n}(к), є ${caps}(к)` : `Купити: −${n}(к) з бюджету каравану (лишиться ${caps - n}(к))` } : {};
       };
       const c = catalogList({ cat: !!ui.cat, catQ: ui.catQ, catSec: ui.catSec, catSort: ui.catSort }, false, buyOf);
-      return { cat: !!ui.cat, catQ: ui.catQ || "", catalog: c.catalog, catSecs: c.catSecs, catSorts: c.catSorts };
+      return {
+        cat: !!ui.cat, catQ: ui.catQ || "", catalog: c.catalog, catSecs: c.catSecs, catSorts: c.catSorts,
+        catSecName: c.catSecs.find((o) => o.sel)?.n ?? "", catSecAll: !!c.catSecs[0]?.sel, catSortName: c.catSorts.find((o) => o.sel)?.n ?? "",
+      };
     })(),
 
     counters: (S.counters || []).map((c, i) => ({

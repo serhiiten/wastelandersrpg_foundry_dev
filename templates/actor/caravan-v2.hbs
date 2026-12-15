@@ -8,8 +8,13 @@
   <div class="pust-addcat pust-catalog-big pust-ccat">
     <div class="pust-addcat-bar"><i class="fa-solid fa-book-open"></i>
       <input type="text" placeholder="Пошук у довіднику" data-ui="catQ" value="{{v.catQ}}" aria-label="Пошук у довіднику">
+      {{#if @root.compact}}{{!-- the compact sheet: the lists as icons, as the compact character sheet's catalogue --}}
+      <label class="pust-cmp-ico {{#unless v.catSecAll}}on{{/unless}}" title="Розділ: {{v.catSecName}}"><i class="fa-solid fa-filter"></i><select data-ui="catSec" title="Розділ" aria-label="Розділ">{{#each v.catSecs}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select></label>
+      <label class="pust-cmp-ico" title="Сортування: {{v.catSortName}}"><i class="fa-solid fa-arrow-down-wide-short"></i><select data-ui="catSort" title="Сортування" aria-label="Сортування">{{#each v.catSorts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select></label>
+      {{else}}
       <select data-ui="catSec" title="Розділ" aria-label="Розділ">{{#each v.catSecs}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select>
       <select data-ui="catSort" title="Сортування" aria-label="Сортування">{{#each v.catSorts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select>
+      {{/if}}
       <button type="button" class="pust-x" data-action="uiToggle" data-key="cat" title="Сховати довідник" aria-label="Сховати довідник"><i class="fa-solid fa-xmark"></i></button></div>
     <div class="pust-addcat-list">
       <p class="pust-sub pust-cat-count">Знайдено {{v.catalog.total}} з {{v.catalog.all}}. Речі з довідника не входять у ліміт вантажу й продаються за пів ціни.</p>
