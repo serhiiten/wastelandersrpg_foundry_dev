@@ -669,6 +669,7 @@ a.pust-counter-btn .pust-counter-btn-die { padding: 0 5px; border-radius: 2px; b
 .chat-message .pust-tradecard .pust-trade-rows > li > span { flex: 1 1 auto; min-width: 0; }
 .chat-message .pust-tradecard .pust-trade-tag { display: inline-block; white-space: nowrap; margin-left: 4px; font-size: 12px; font-weight: 700; }
 .chat-message .pust-tradecard .pust-trade-tag.far { color: #2f5f97; } .chat-message .pust-tradecard .pust-trade-tag.hurt { color: #a8121a; }
+.chat-message .pust-tradecard .pust-trade-tag.cat { color: #4f6f7d; } /* a thing from the gear catalogue (author, 2026-12-15) */
 .chat-message .pust-tradecard .pust-trade-budget { margin: 0; padding: 4px 8px 6px; color: #3d4a2c; }
 .chat-message .pust-chat.pust-karmacard { --kc: #2f6b35; --kc2: #4b8a3f; --kfg: #e7ffd9; padding: 0; overflow: hidden; border: 2px solid color-mix(in srgb, var(--kc) 70%, #000); border-radius: 5px; background: #f4eedc; font-family: "Roboto Condensed", sans-serif; }
 .chat-message .pust-chat.pust-karmacard.loss { --kc: #7a1418; --kc2: #a8121a; --kfg: #ffe3e0; }
@@ -696,6 +697,12 @@ a.pust-counter-btn .pust-counter-btn-die { padding: 0 5px; border-radius: 2px; b
 .pust-spend-ask .pust-rcpt-tot { font-weight: 700; font-size: 15px; }
 .pust-spend-ask .pust-spend-left { color: #2f8a32; }
 .pust-spend-ask .pust-spend-q { margin: 10px 0 0; }
+/* «Купити вантаж» (cargo-buy.mjs; author, 2026-12-15): the fields over the receipt of «Списати N(к) з бюджету?» */
+.pust-cargo-buy .pust-cgbuy { display: grid; gap: 8px; }
+.pust-cargo-buy .pust-cgbuy-two { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+.pust-cargo-buy .pust-cgbuy-f { display: grid; gap: 2px; margin: 0; font-size: 13px; color: #4a3d2b; }
+.pust-cargo-buy .pust-cgbuy-f > input { width: 100%; height: 32px; font-size: 14px; }
+.pust-cargo-buy .pust-cgbuy-hint { margin: 0; font-size: 12px; color: #7a6748; }
 .wastelanders.pust-spend-ask .form-footer button.pust-buy:not(.header-control) { flex: 1 1 0; height: 40px !important; line-height: 38px !important; font-size: 14px; } /* the height of Foundry's own footer button beside it */
 .wastelanders.pust-spend-ask .form-footer button.pust-buy:disabled { background: #e4dabf !important; color: #7a6f5a !important; border-color: #b9ab88 !important; }
 /* an enemy's move in chat (author, 2026-11-15; enemy-sheet.mjs): a coloured head strip with the enemy's name, the result

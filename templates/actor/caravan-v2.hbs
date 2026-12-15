@@ -1,6 +1,22 @@
 {{!-- Електронний аркуш каравану (Foundry), laid out like the character sheet. Fields: data-k = field of the HTML caravan sheet; buttons: data-act. --}}
 <div class="pust-sheet-inner pust-caravan {{#unless editable}}readonly{{/unless}} {{#if compact}}pust-compact{{/if}}">
-{{#*inline "cargoDeal"}}{{#if buy}}<button type="button" class="pust-buy" data-action="cargoBuy" data-i="{{i}}" title="Купити: списати {{buy}}(к) з бюджету (або взяти без списання)">Купити за {{buy}}(к)</button>{{else if sell}}<button type="button" class="pust-sell" data-action="cargoSell" data-i="{{i}}" data-key="{{key}}" title="{{#if pass}}Отримати плату за проїзд: {{sell}}(к) у бюджет, рядок прибирається{{else}}Продати: {{sell}}(к) у бюджет, рядок прибирається{{/if}}">{{#if pass}}Плата за проїзд {{sell}}(к){{else}}Продати за {{sell}}(к){{/if}}</button>{{/if}}{{/inline}}
+{{#*inline "cargoDeal"}}{{#if sell}}<button type="button" class="pust-sell" data-action="cargoSell" data-i="{{i}}" data-key="{{key}}" title="{{#if pass}}Отримати плату за проїзд: {{sell}}(к) у бюджет, рядок прибирається{{else}}Продати: {{sell}}(к) у бюджет, рядок прибирається{{/if}}">{{#if pass}}Плата за проїзд {{sell}}(к){{else}}Продати за {{sell}}(к){{/if}}</button>{{/if}}{{/inline}}
+{{!-- a thing from the gear catalogue (author, 2026-12-15): «Продати за N(к)» for half its price × quantity, rounded down --}}
+{{#*inline "goodDeal"}}{{#if sell}}<button type="button" class="pust-sell" data-action="cargoSell" data-goods="1" data-i="{{i}}" data-key="{{key}}" title="Продати: пів ціни з довідника, {{full}}(к) → {{sell}}(к), у бюджет; річ прибирається">Продати за {{sell}}(к)</button>{{/if}}{{/inline}}
+{{!-- «Річ із довідника» (author, 2026-12-15): the character sheet's catalogue (pustCatRows), bought from the caravan's budget --}}
+{{#*inline "goodsCatalog"}}{{#if v.cat}}
+  <div class="pust-addcat pust-catalog-big pust-ccat">
+    <div class="pust-addcat-bar"><i class="fa-solid fa-book-open"></i>
+      <input type="text" placeholder="Пошук у довіднику" data-ui="catQ" value="{{v.catQ}}" aria-label="Пошук у довіднику">
+      <select data-ui="catSec" title="Розділ" aria-label="Розділ">{{#each v.catSecs}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select>
+      <select data-ui="catSort" title="Сортування" aria-label="Сортування">{{#each v.catSorts}}<option value="{{v}}" {{#if sel}}selected{{/if}}>{{n}}</option>{{/each}}</select>
+      <button type="button" class="pust-x" data-action="uiToggle" data-key="cat" title="Сховати довідник" aria-label="Сховати довідник"><i class="fa-solid fa-xmark"></i></button></div>
+    <div class="pust-addcat-list">
+      <p class="pust-sub pust-cat-count">Знайдено {{v.catalog.total}} з {{v.catalog.all}}. Речі з довідника не входять у ліміт вантажу й продаються за пів ціни.</p>
+      {{> pustCatRows groups=v.catalog.groups action="cact" act="gd-add" editable=@root.editable}}
+    </div>
+  </div>
+{{/if}}{{/inline}}
 
   {{#if compact}}
   {{!-- ===== Компактний аркуш каравану (author, 2026-11-18; mockup Б1 «Дзеркало персонажа»): what the table needs on the road —
@@ -80,7 +96,7 @@
   {{!-- «Вантаж»: chips «назва · к-сть×ціна · далека · сума ×»; a click on a chip edits its row in place; a new row opens edited --}}
   <section class="pust-block pust-ccmp-cargo">
     <h3><i class="fa-solid fa-boxes-stacked pust-qic" aria-hidden="true"></i>Вантаж <small class="pust-cmp-pkn {{#if v.cargoOver}}bad{{/if}}">{{v.cargoNow}}(к){{#if v.cargoOver}} · перевантаження{{/if}}</small>
-      {{#if editable}}<button type="button" class="pust-go pust-cmp-add" data-action="cact" data-act="addCargo" title="Додати рядок вантажу чи пасажира"><i class="fa-solid fa-plus"></i> Рядок</button>{{/if}}</h3>
+      {{#if editable}}<span class="pust-ccmp-cgbtns"><button type="button" class="pust-buy pust-cg-new" data-action="cargoNew" title="Купити вантаж: назва, кількість, ціна — і списати з бюджету або просто додати"><i class="fa-solid fa-coins"></i> Купити</button><button type="button" class="pust-go pust-cmp-add" data-action="uiToggle" data-key="cat" title="{{#if v.cat}}Сховати довідник{{else}}Додати річ із довідника спорядження: поза лімітом вантажу, продаж за пів ціни{{/if}}">{{#if v.cat}}<i class="fa-solid fa-xmark"></i> Сховати{{else}}<i class="fa-solid fa-book-open"></i> Довідник{{/if}}</button></span>{{/if}}</h3>
     <div class="pust-ccmp-sum"><span title="За скільки можна продати весь вантаж">Сума продажу <b>{{#if v.repair.destroyed}}0{{else}}{{#if v.cargoSummary}}{{v.cargoSummary.sale}}{{else}}0{{/if}}{{/if}}(к)</b>{{#if v.cargoSummary.passengers}} · пасажирів: {{v.cargoSummary.passengers}}{{/if}}</span>{{#if editable}}{{#if v.sellAll}}<button type="button" class="pust-sell" data-action="cargoSell" data-all="1" title="Продати весь куплений вантаж за {{v.sellAll}}(к): кришки йдуть у бюджет, рядки прибираються (пасажири лишаються)"><i class="fa-solid fa-coins"></i> Продати все</button>{{/if}}{{/if}}{{#if undo}}<button type="button" class="pust-undo" data-action="undo" title="Повернути продаж: рядки й бюджет як були, картка з чату прибирається"><i class="fa-solid fa-rotate-left"></i> Скасувати</button>{{/if}}<span class="pust-meter {{#if v.cargoOver}}warn{{/if}}"><span style="width: {{v.cargoPct}}%"></span></span></div>
     <div class="pust-cmp-chips">
       {{#each ccmp.cargo}}
@@ -97,8 +113,10 @@
       {{else}}
       <span class="pust-cmp-gc kind-{{#if pass}}gear{{else}}boom{{/if}} pust-ccmp-gc"><button type="button" class="pust-ccmp-gn" data-action="cargoEdit" data-i="{{i}}" title="{{#if note}}{{note}} · {{/if}}Змінити рядок"><b>{{#if pass}}Пасажир: {{/if}}{{#if name}}{{name}}{{else}}без назви{{/if}}</b></button>{{#unless pass}}{{#if price}}<span class="pust-cmp-gq">{{#if qty}}{{qty}}×{{/if}}{{price}}(к)</span>{{/if}}{{#if far}}<span class="pust-ccmp-far">далека</span>{{/if}}{{#if hurt}}<span class="pust-ccmp-hurt">пошк.</span>{{/if}}{{/unless}}{{#if sum}}<span class="pust-cmp-gp">{{sum}}</span>{{/if}}{{#if @root.editable}}{{> cargoDeal}}<button type="button" class="pust-cmp-gx" data-action="cact" data-act="cg-del" data-i="{{i}}" data-confirm="1" title="Прибрати «{{#if name}}{{name}}{{else}}без назви{{/if}}» (натисніть двічі)" aria-label="Прибрати «{{#if name}}{{name}}{{else}}без назви{{/if}}»"><i class="fa-solid fa-xmark"></i></button>{{/if}}</span>
       {{/if}}
-      {{else}}<span class="pust-sub">Порожньо. За замовчуванням у караван влазить добра на суму до 10 кришок.</span>{{/each}}
+      {{else}}{{#unless v.goods.length}}<span class="pust-sub">Порожньо. За замовчуванням у караван влазить добра на суму до 10 кришок.</span>{{/unless}}{{/each}}
+      {{#each v.goods}}<span class="pust-cmp-gc kind-cat pust-ccmp-gc" title="Річ із довідника: поза лімітом вантажу, продаж за пів ціни"><b>{{name}}</b><span class="pust-cmp-gq">{{#if many}}{{qty}}×{{/if}}{{price}}(к)</span>{{#if @root.editable}}{{> goodDeal}}<button type="button" class="pust-cmp-gx" data-action="cact" data-act="gd-del" data-i="{{i}}" data-confirm="1" title="Прибрати «{{name}}» (натисніть двічі)" aria-label="Прибрати «{{name}}»"><i class="fa-solid fa-xmark"></i></button>{{/if}}</span>{{/each}}
     </div>
+    {{> goodsCatalog}}
   </section>
 
   {{else}}
@@ -259,9 +277,12 @@
     <div class="pust-tools pust-tools-top pust-cargo-bar">
       <span class="pust-hcount {{#if v.cargoOver}}bad{{/if}}" title="Вантаж на суму / місткість каравану"><span>Вантаж</span><b>{{v.cargoNow}}</b><small>(к)</small><span class="pust-meter {{#if v.cargoOver}}warn{{/if}}"><span style="width: {{v.cargoPct}}%"></span></span>{{#if v.cargoOver}}<small>перевантаження</small>{{/if}}</span>
       <span class="pust-hcount pust-hsale {{#if v.cargoSummary.hurt}}hurt{{/if}} {{#if v.repair.destroyed}}hurt{{/if}}" title="{{#if v.repair.destroyed}}ОЗ 0 — вантаж знищено: продавати нічого{{else}}За скільки можна продати весь вантаж: сума рядків, кожен зі своєю далекою доставкою й пошкодженням{{/if}}"><span>Сума продажу</span><b>{{#if v.repair.destroyed}}0{{else}}{{#if v.cargoSummary}}{{v.cargoSummary.sale}}{{else}}0{{/if}}{{/if}}</b><small>(к){{#if v.cargoSummary.passengers}} · пасажирів: {{v.cargoSummary.passengers}}{{/if}}</small></span>
-      {{#if editable}}{{#if v.sellAll}}<button type="button" class="pust-sell" data-action="cargoSell" data-all="1" title="Продати весь куплений вантаж за {{v.sellAll}}(к): кришки йдуть у бюджет, рядки прибираються (пасажири лишаються)"><i class="fa-solid fa-coins"></i> Продати все</button>{{/if}}{{/if}}
+      {{#if editable}}<button type="button" class="pust-buy pust-cg-new" data-action="cargoNew" title="Купити вантаж: назва, кількість, ціна — і списати з бюджету або просто додати"><i class="fa-solid fa-coins"></i> Купити</button>
+      <button type="button" class="pust-go pust-cg-cat" data-action="uiToggle" data-key="cat" title="{{#if v.cat}}Сховати довідник{{else}}Додати річ із довідника спорядження: поза лімітом вантажу, продаж за пів ціни{{/if}}">{{#if v.cat}}<i class="fa-solid fa-xmark"></i> Сховати довідник{{else}}<i class="fa-solid fa-book-open"></i> Річ із довідника{{/if}}</button>
+      {{#if v.sellAll}}<button type="button" class="pust-sell" data-action="cargoSell" data-all="1" title="Продати весь вантаж за {{v.sellAll}}(к): кришки йдуть у бюджет, рядки прибираються (пасажири й речі з довідника лишаються)"><i class="fa-solid fa-coins"></i> Продати все</button>{{/if}}{{/if}}
     </div>
-    {{#if v.cargo.length}}
+    {{> goodsCatalog}}
+    {{#if v.cargoAny}}
     {{!-- cargo and passengers as cards of «Мотлох», two in a row (author, 2026-11-22; 4.8, mockup А): the name with its type and ✕,
          the note, price and quantity, «Далека» / «Пошк.» as tick chips (not for a passenger), the row's sum and «Купити / Продати» --}}
     <div class="pust-gcards pust-cargo-cards">
@@ -285,13 +306,28 @@
         </div>
       </div>
       {{/each}}
+      {{!-- things from the gear catalogue in the same grid (author, 2026-12-15; mockup Б): a grey-blue stripe, «з довідника»,
+           the name and price as the catalogue has them, only the quantity typed; half price, outside the cargo's limit --}}
+      {{#each v.goods}}
+      <div class="pust-gcard pust-gc pust-cgc pust-ggc kind-cat">
+        <div class="pust-gc-head">
+          <div class="pust-gf2"><span class="pust-fchip">Назва</span><b class="pust-gname-ro">{{name}}</b></div>
+          <span class="pust-fchip pust-catchip" title="Річ із довідника спорядження: поза лімітом вантажу, без «Далека» і «Пошк.», продаж за пів ціни">з довідника</span>
+          <button type="button" class="pust-x" data-action="cact" data-act="gd-del" data-i="{{i}}" data-confirm="1" title="Прибрати річ (натисніть двічі)" aria-label="Прибрати «{{name}}»"><i class="fa-solid fa-xmark"></i></button>
+        </div>
+        <div class="pust-gf2"><span class="pust-fchip">Ціна</span><b class="pust-gval">{{price}}(к)</b></div>
+        <label class="pust-gf2"><span class="pust-fchip">К-сть</span><input type="text" class="pust-qty" data-k="goods.{{i}}.qty" value="{{qty}}" aria-label="Кількість"></label>
+        <p class="pust-gc-full pust-sub pust-goutside">поза лімітом вантажу · без «Далека» і «Пошк.»</p>
+        <div class="pust-gc-full pust-cfoot">
+          <span class="pust-csum-l" title="Пів ціни з довідника × кількість, униз">Пів ціни <b class="pust-csum">{{sale}}</b></span>
+          <span class="pust-cact">{{#if @root.editable}}{{#if sell}}{{> goodDeal}}{{else}}{{#unless sale}}<span class="pust-sub">за 0 не продати</span>{{/unless}}{{/if}}{{/if}}</span>
+        </div>
+      </div>
+      {{/each}}
     </div>
     {{else}}
     <p class="pust-sub">Порожньо. За замовчуванням у караван влазить добра на суму до 10 кришок.</p>
     {{/if}}
-    <div class="pust-tools">
-      <button type="button" data-action="cact" data-act="addCargo">+ Рядок</button>
-    </div>
 
   {{/if}}
 

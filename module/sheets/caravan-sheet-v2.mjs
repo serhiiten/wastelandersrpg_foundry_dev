@@ -18,10 +18,10 @@ import { diceLabel } from "../rules/battle.mjs";
 import { notify } from "../helpers/notify.mjs";
 import { defibUsed, freeDefib, useDefib } from "../applications/caravan-defib.mjs";
 import { askSpend } from "../applications/spend-ask.mjs";
+import { askCargoBuy } from "../applications/cargo-buy.mjs";
 import { postKarmaChange, postSaleCard } from "../applications/caravan-trade.mjs";
 import { caravanLuck, luckManual, partyLuck } from "../applications/party-luck.mjs";
 import { impCost } from "../rules/caravan-controller.mjs";
-import { rowCost } from "../rules/caravan-adapter.mjs";
 
 const { HandlebarsApplicationMixin } = foundry.applications.api;
 const { ActorSheetV2 } = foundry.applications.sheets;
@@ -59,7 +59,7 @@ export class WastelandersCaravanSheetV2 extends HandlebarsApplicationMixin(Actor
       compactToggle: WastelandersCaravanSheetV2.#onCompactToggle,
       cargoEdit: WastelandersCaravanSheetV2.#onCargoEdit,
       defib: WastelandersCaravanSheetV2.#onDefib,
-      cargoBuy: WastelandersCaravanSheetV2.#onCargoBuy,
+      cargoNew: WastelandersCaravanSheetV2.#onCargoNew,
       cargoSell: WastelandersCaravanSheetV2.#onCargoSell,
       luckAuto: WastelandersCaravanSheetV2.#onLuckAuto,
       noteEdit: WastelandersCaravanSheetV2.#onNoteEdit,
@@ -71,7 +71,10 @@ export class WastelandersCaravanSheetV2 extends HandlebarsApplicationMixin(Actor
   };
 
   /** Sheet UI state (not saved): guide, folds, tab */
-  ui = { guide: false, foldImps: false, tab: "imps", quickFold: false, sheetBarOpen: false };
+  ui = { guide: false, foldImps: false, tab: "imps", quickFold: false, sheetBarOpen: false, cat: false, catQ: "" };
+  /** The search box to focus again after a re-render (the catalogue's search) */
+  #refocus = null;
+  #searchTimer = null;
   /** The caravan before the last undoable action (null when there is nothing to undo) */
   undoState = null;
   #undoTimer = null;
@@ -208,6 +211,16 @@ export class WastelandersCaravanSheetV2 extends HandlebarsApplicationMixin(Actor
       ta.addEventListener("keydown", (ev) => { if (ev.key === "Enter") { ev.preventDefault(); ta.blur(); } });
     });
     refitOnResize(this, fits);
+    // «Річ із довідника» (author, 2026-12-15): the catalogue's search, section and sorting, as on the character sheet
+    root.querySelectorAll("[data-ui]").forEach((el) => {
+      el.addEventListener("input", (ev) => this.#onUiInput(ev));
+      el.addEventListener("change", (ev) => this.#onUiInput(ev));
+    });
+    if (this.#refocus) {
+      const el = root.querySelector(`[data-ui="${this.#refocus}"]`);
+      if (el) { el.focus(); el.setSelectionRange?.(el.value.length, el.value.length); }
+      this.#refocus = null;
+    }
     // folds («Аркуш») are remembered while the sheet is open
     root.querySelectorAll("details[data-fold]").forEach((el) => el.addEventListener("toggle", () => { this.ui[el.dataset.fold] = el.open; }));
     if (!this.isEditable) {
@@ -279,7 +292,7 @@ export class WastelandersCaravanSheetV2 extends HandlebarsApplicationMixin(Actor
       const di = Number(data.i);
       this.ui.cgEdit = di === this.ui.cgEdit ? null : di < this.ui.cgEdit ? this.ui.cgEdit - 1 : this.ui.cgEdit;
     }
-    if (act === "addCargo") this.ui.cgEdit = (this.document.system.engine?.raw?.cargo ?? caravanToState(this.document.toObject()).cargo ?? []).length;
+    if (act === "gd-del" || act === "gd-add") this.ui.cgEdit = null;
     // an improvement past the two starting ones (author, 2026-11-21; A13): «Списати 25(к) з бюджету?»
     if (act === "imp" || act === "addCustomImp") {
       const S = readCaravan(this.document);
@@ -317,16 +330,26 @@ export class WastelandersCaravanSheetV2 extends HandlebarsApplicationMixin(Actor
     if (before && after && after.n !== before.n) await postKarmaChange(this.document, before.n, after.n, before.asp, after.asp);
   }
 
-  /** «Купити за N(к)» on a cargo row (A3): «Списати N(к) з бюджету?» — pay, take it for free, or nothing */
-  static async #onCargoBuy(event, target) {
+  /** «Купити» (author, 2026-12-15): the window «Купити вантаж» — «Купити за N(к)» from the budget or «Просто додати» */
+  static async #onCargoNew() {
     const S = readCaravan(this.document);
-    const r = S.cargo?.[Number(target.dataset.i)];
-    if (!r?.unpaid) return;
-    const q = parseInt(r.qty, 10) || 1;
-    const ans = await askSpend({ title: "Купити вантаж", what: `«${r.name || "без назви"}»${q > 1 ? ` ×${q}` : ""}`, cost: rowCost(r), have: parseInt(S.budget, 10) || 0, unit: Math.max(0, parseInt(r.price, 10) || 0), qty: q });
+    const ans = await askCargoBuy({ have: parseInt(S.budget, 10) || 0 });
     if (!ans) return;
     this.dropUndo();
-    await runCaravanAction(this.document, (C) => C.act("cg-buy", { i: target.dataset.i, pay: ans === "pay" ? "1" : "0" }));
+    this.ui.cgEdit = null;
+    await runCaravanAction(this.document, (C) => C.act("addCargo", ans));
+  }
+
+  /** The catalogue's search (typed: drawn again after a pause, the box keeps its focus), section and sorting */
+  #onUiInput(event) {
+    const t = event.currentTarget;
+    const key = t.dataset.ui;
+    this.ui[key] = t.value;
+    if (["catSec", "catSort"].includes(key) && event.type === "change") return this.render();
+    if (key === "catQ" && event.type === "input") {
+      clearTimeout(this.#searchTimer);
+      this.#searchTimer = setTimeout(() => { this.#refocus = key; this.render(); }, 250);
+    }
   }
 
   /** «Продати за N(к)» / «Плата за проїзд N(к)» on a row, «Продати все» on the list (A3): caps to the budget, rows away,
@@ -337,7 +360,7 @@ export class WastelandersCaravanSheetV2 extends HandlebarsApplicationMixin(Actor
     const prev = caravanToState(this.document.toObject());
     this.dropUndo();
     this.ui.cgEdit = null;
-    const plan = await runCaravanAction(this.document, (C) => C.act("cg-sell", target.dataset.all ? { all: "1" } : { i: target.dataset.i, key: target.dataset.key }));
+    const plan = await runCaravanAction(this.document, (C) => C.act("cg-sell", target.dataset.all ? { all: "1" } : { i: target.dataset.i, key: target.dataset.key, goods: target.dataset.goods }));
     if (!plan) return;
     const msg = await postSaleCard(this.document, plan);
     this.setUndo(prev, msg);

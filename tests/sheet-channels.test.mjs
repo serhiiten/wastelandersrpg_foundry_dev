@@ -14,7 +14,7 @@ for (const a of Object.keys(SHEET_CHANNELS)) {
   ok(new RegExp(`case ["']${a}["']|"${a}"`).test(src), `action ${a} exists in the rules or the sheet`);
 }
 // the card actions have a template button (else the row is dead)
-const hbs = read("../templates/actor/character-v2.hbs") + read("../templates/actor/parts/pust-ko.hbs");
+const hbs = read("../templates/actor/character-v2.hbs") + read("../templates/actor/parts/pust-ko.hbs") + read("../templates/actor/parts/pust-cat-rows.hbs");
 for (const a of ["chem-use", "chem-treat", "rest", "ko-wind", "ko-quick", "ko-adren", "buy-heal", "buy-sup", "buy-cons"]) ok(hbs.includes(`data-act="${a}"`), `${a} has a button on the sheet`);
 
 ok(channelOf("cat-add", { pay: "1" }).ch === "card" && channelOf("cat-add", {}).ch === "inline", "cat-add: a purchase is a card, a free add a line");

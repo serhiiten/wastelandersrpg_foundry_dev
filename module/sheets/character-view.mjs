@@ -83,6 +83,27 @@ function catDesc(e) {
 }
 /** The HTML sheet's catalogue sorting (app.js CAT_SORT) */
 const CAT_SORT = { price: "за ціною ↑", pdesc: "за ціною ↓", power: "за шкодою чи бронею", name: "за назвою" };
+/** A catalogue thing as a row of the list; `buyOf(price)` adds its «Купити за N(к)» */
+export const catalogEntry = (e, buyOf = () => ({})) =>
+  ({ id: e.id, n: e.n, d: e.d || "", price: e.price ?? "", desc: catDesc(e), addict: catAddict(e), ...buyOf(e.price) });
+/**
+ * The gear catalogue of a sheet (the character's «+ Річ з довідника»; the caravan's «Річ із довідника», author 2026-12-15):
+ * ui.cat open, ui.catQ the search, ui.catSec / ui.catSort the lists; `guns` the add-on's weapons.
+ * @returns {{ catSec, catSort, catalog: {total, all, groups: {g, items}[]}|null, catSecs, catSorts }}
+ */
+export function catalogList(ui, guns, buyOf) {
+  const secs = [...new Set(catalogAll(guns).map((e) => e.sec))];
+  const catSec = secs.includes(ui.catSec) ? ui.catSec : "all";
+  const catSort = ui.catSort || "price";
+  // catalogView → { groups: [{ g, sec, items }], total, all }
+  const cv = ui.cat ? catalogView(ui.catQ || "", catSec, catSort, guns) : null;
+  return {
+    catSec, catSort,
+    catalog: cv ? { total: cv.total, all: cv.all, groups: cv.groups.map((g) => ({ g: g.g, items: g.items.map((e) => catalogEntry(e, buyOf)) })) } : null,
+    catSecs: [{ v: "all", n: "усі розділи", sel: catSec === "all" }].concat(secs.map((k) => ({ v: k, n: CAT_SECS[k] || k, sel: catSec === k }))),
+    catSorts: Object.entries(CAT_SORT).map(([v, n]) => ({ v, n, sel: catSort === v })),
+  };
+}
 const IMP_TARGET = { attr2: "attr", attr3: "attr", attr4: "attr", skill: "skill", skill2: "skill", skill3: "skill" };
 
 /** A weapon's kind for its card's stripe (author, 2026-11-15): energy weapons, psychic powers, built-in / natural ones,
@@ -378,18 +399,8 @@ export function buildView(st, d, L, ui = {}) {
     const n = parseInt(price, 10) || 0;
     return n > 0 ? { buy: n, buyShort: n > capsNow, buyTip: n > capsNow ? `Не вистачає кришок: треба ${n}(к), є ${capsNow}(к)` : `Купити: −${n}(к) з Кришок (лишиться ${capsNow - n}) і додати в мотлох` } : {};
   };
-  // catalogue: the HTML sheet's search, sections and sorting (catalogView)
-  const secs = [...new Set(catalogAll(gunsOn(st)).map((e) => e.sec))];
-  const catSec = secs.includes(ui.catSec) ? ui.catSec : "all";
-  const catSort = ui.catSort || "price";
-  // catalogView → { groups: [{ g, sec, items }], total, all }
-  const cv = ui.cat ? catalogView(ui.catQ || "", catSec, catSort, gunsOn(st)) : null;
-  const catalog = cv
-    ? {
-      total: cv.total, all: cv.all,
-      groups: cv.groups.map((g) => ({ g: g.g, items: g.items.map((e) => ({ id: e.id, n: e.n, d: e.d || "", price: e.price ?? "", desc: catDesc(e), addict: catAddict(e), ...buyOf(e.price) })) })),
-    }
-    : null;
+  // catalogue: the HTML sheet's search, sections and sorting (catalogList, shared with the caravan sheet)
+  const { catSec, catSort, catalog, catSecs, catSorts } = catalogList(ui, gunsOn(st), buyOf);
   // «+ Зброя / + Броня / + Річ»: that list's catalogue at the bottom of its block (search and sorting as in the catalogue)
   const ADD_KIND = { weapons: "w", armor: "a", other: "o" };
   const addPick = ADD_KIND[ui.addPick] ? ui.addPick : "";
@@ -398,7 +409,7 @@ export function buildView(st, d, L, ui = {}) {
     const v = catalogView(ui.addQ || "", "all", catSort, gunsOn(st));
     const groups = v.groups
       .map((g) => ({ g: g.g, items: g.items.filter((e) => e.kind === ADD_KIND[addPick])
-        .map((e) => ({ id: e.id, n: e.n, d: e.d || "", price: e.price ?? "", desc: catDesc(e), addict: catAddict(e), ...buyOf(e.price) })) }))
+        .map((e) => catalogEntry(e, buyOf)) }))
       .filter((g) => g.items.length);
     addCat = { groups, total: groups.reduce((n, g) => n + g.items.length, 0) };
   }
@@ -409,8 +420,6 @@ export function buildView(st, d, L, ui = {}) {
   const dq = (s) => { const q = String(s || "").trim().toLowerCase(); return q ? designer.filter((e) => e.n.toLowerCase().includes(q)) : designer; };
   const designerBig = catSec === "all" ? dq(ui.catQ) : [];
   const designerAdd = addPick === "other" ? dq(ui.addQ) : [];
-  const catSecs = [{ v: "all", n: "усі розділи", sel: catSec === "all" }].concat(secs.map((k) => ({ v: k, n: CAT_SECS[k] || k, sel: catSec === k })));
-  const catSorts = Object.entries(CAT_SORT).map(([v, n]) => ({ v, n, sel: catSort === v }));
 
   const chips = L.statusChips(d).map((x) => ({ cls: x[0], t: x[1], tip: x[2] || "", src: x.src || "" }));
   return {

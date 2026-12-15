@@ -1210,6 +1210,56 @@ const SCENARIOS = {
   },
 
   /**
+   * The caravan's cargo (author, 2026-12-15; mockup Б): the bar with «Купити», «Річ із довідника», «Продати все»; the catalogue
+   * open under it; the cards (cargo, passengers and things from the catalogue) at the sheet's narrowest and usual width and in
+   * the compact sheet; the window «Купити вантаж» (opened and closed with ×, nothing added). Only the sheet's UI state changes.
+   */
+  async caravanCargo(a) {
+    const actor = auditActor("caravan") ?? game.actors.find((x) => x.type === "caravan" && x.isOwner);
+    if (!actor) { a.scenario = "вантаж каравану"; a.skip("вантаж каравану", "немає власного каравану"); return; }
+    const app = actor.sheet, was = app.rendered, pos = { ...app.position };
+    const keep = { tab: app.ui.tab, compact: app.ui.compact, cat: app.ui.cat, catQ: app.ui.catQ };
+    try {
+      app.ui.compact = false; app.ui.tab = "cargo"; app.ui.cat = true; app.ui.catQ = "";
+      await app.render({ force: true }); await sleep(1100);
+      for (const w of [100, app.options?.position?.width ?? 820]) {
+        app.setPosition({ width: w }); await sleep(400);
+        a.scenario = `вантаж каравану «${actor.name}», ${Math.round(R(app.element).width)} px`;
+        const bar = app.element.querySelector(".pust-cargo-bar");
+        a.ok("«Купити» на панелі вантажу", shown(bar?.querySelector('[data-action="cargoNew"]')), "немає кнопки «Купити»");
+        a.ok("довідник відкрито", shown(app.element.querySelector(".pust-ccat")), "немає .pust-ccat");
+        a.layout(app.element.querySelector(".pust-body") ?? app.element, "вкладка «Вантаж і пасажири»");
+      }
+      app.ui.compact = true;
+      await app.render({ force: true }); await sleep(1100);
+      app.setPosition({ width: 100 }); await sleep(400);
+      a.scenario = `вантаж каравану «${actor.name}», компактний аркуш`;
+      const cc = app.element.querySelector(".pust-ccmp-cargo");
+      if (cc) a.layout(cc, "«Вантаж» компактного аркуша"); else a.ok("«Вантаж» компактного аркуша", false, "немає .pust-ccmp-cargo");
+      // the window «Купити вантаж»: open, measure, close with × (askCargoBuy returns null, nothing is added)
+      const { askCargoBuy } = await import(`/systems/${game.system.id}/module/applications/cargo-buy.mjs`);
+      const wait = askCargoBuy({ have: 10 });
+      await sleep(700);
+      const dlg = [...document.querySelectorAll(".pust-cargo-buy")].find(shown);
+      a.scenario = "вікно «Купити вантаж»";
+      if (!dlg) a.ok("вікно «Купити вантаж» відкрито", false, "немає .pust-cargo-buy");
+      else {
+        const price = dlg.querySelector('input[name="price"]');
+        price.value = "50"; price.dispatchEvent(new Event("input", { bubbles: true })); await sleep(150);
+        const pay = dlg.querySelector('button[data-action="pay"]');
+        a.ok("«Купити за N(к)» вимкнена, коли бюджету бракує", pay?.disabled && /Купити за 50\(к\)/.test(pay.innerText), pay?.innerText ?? "немає кнопки");
+        a.ok("квитанція каже, скільки бракує", /бракує 40\(к\)/.test(dlg.innerText), "немає «бракує 40(к)»");
+        a.layout(dlg, "вікно «Купити вантаж»");
+        dlg.querySelector('[data-action="close"]')?.click();
+      }
+      await wait;
+    } finally {
+      Object.assign(app.ui, keep);
+      if (was) { await app.render({ force: true }); app.setPosition({ width: pos.width, height: pos.height, left: pos.left, top: pos.top }); } else await app.close();
+    }
+  },
+
+  /**
    * The tours (author, 2026-11-16): every tour this user may take is walked step by step: a step that names an element finds
    * it on screen after its preparation (else the step falls back to the middle — reported), and the step card stays wholly
    * on screen with no text cut. The tour is left and its windows closed at the end.

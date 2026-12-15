@@ -223,6 +223,7 @@ Hooks.once("init", async function () {
     pustPicker: `systems/${game.system.id}/templates/actor/parts/pust-picker.hbs`,
     pustKo: `systems/${game.system.id}/templates/actor/parts/pust-ko.hbs`,
     pustPerkUse: `systems/${game.system.id}/templates/actor/parts/perk-use.hbs`,
+    pustCatRows: `systems/${game.system.id}/templates/actor/parts/pust-cat-rows.hbs`,
   });
 
   // Preload Handlebars templates.

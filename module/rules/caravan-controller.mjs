@@ -12,7 +12,8 @@
 import { ASPECTS, COMPANY, REPUTATIONS } from "./caravan.mjs";
 import { blankDefOv } from "./caravan-defence.mjs";
 import { refillPlan, repairPlan } from "./caravan-range.mjs";
-import { rowCost, rowKey, salePlan } from "./caravan-adapter.mjs";
+import { goodKey, goodSalePlan, rowCost, rowKey, salePlan } from "./caravan-adapter.mjs";
+import { catalogAll } from "./core.mjs";
 
 const int = (v, def = 0) => {
   const n = parseInt(v, 10);
@@ -106,6 +107,12 @@ export function createCaravanController(L, { toast = () => {} } = {}) {
       else r[m[2]] = text;
       return true;
     }
+    // a thing from the catalogue (author, 2026-12-15): only its quantity is typed, a whole number ≥ 1
+    m = k.match(/^goods\.(\d+)\.qty$/);
+    if (m && s.goods?.[+m[1]]) {
+      s.goods[+m[1]].qty = String(num(v, 1, 1, BIG));
+      return true;
+    }
     m = k.match(/^customImps\.(\d+)\.(name|desc)$/);
     if (m) {
       s.customImps[+m[1]][m[2]] = m[2] === "name" ? text.replace(/\n/g, " ") : text;
@@ -120,7 +127,7 @@ export function createCaravanController(L, { toast = () => {} } = {}) {
     return false;
   }
 
-  /** The price of an improvement off the budget when `pay` is "1"; false (nothing changes) when the budget is short */
+  /** The price of an improvement, a cargo row or a thing from the catalogue off the budget when `pay` is "1"; false (nothing changes) when the budget is short */
   function payImp(cost, pay) {
     if (String(pay) !== "1" || cost <= 0) return true;
     const s = S();
@@ -214,26 +221,55 @@ export function createCaravanController(L, { toast = () => {} } = {}) {
         s.customImps.push({ name: "", desc: "" });
         return true;
       case "addCounter": s.counters.push({ name: "", size: 6, value: 0 }); return true;
-      // Foundry only (author, 2026-11-21; A3): a row added by hand is bought later with «Купити за N(к)» (row.unpaid)
-      case "addCargo": s.cargo.push({ name: "", kind: "cargo", price: "", qty: "1", note: "", unpaid: true }); return true;
-      // «Купити за N(к)»: pay "1" takes the row's price × quantity off the budget, "0" marks it bought for free
-      case "cg-buy": {
-        const r = s.cargo[int(data.i, -1)];
-        if (!r || !r.unpaid) return true;
-        if (String(data.pay) === "1") {
-          const cost = rowCost(r);
-          if (cost > s.budget) { toast(`У бюджеті бракує кришок: треба ${cost}(к), є ${s.budget}(к)`); return false; }
-          s.budget -= cost;
-          s.manual.budget = true;
-          toast(`Списано ${cost}(к) з бюджету`);
-        }
-        delete r.unpaid;
+      // Foundry (author, 2026-12-15): «Купити» opens a window with «Назва», «Кількість», «Ціна», «Примітка»; «Купити за N(к)»
+      // (pay "1") takes price × quantity off the budget, «Просто додати» takes nothing. No row is «not bought» any more
+      // (the HTML sheet still adds one with `unpaid`; Foundry reads such a row as bought). With no data: an empty row.
+      case "addCargo": {
+        const text = (v) => String(v ?? "").replace(/\n/g, " ").trim();
+        const n = (v) => (String(v ?? "").trim() === "" ? "" : String(num(v, 0, 0, BIG)));
+        const row = { name: text(data.name), kind: "cargo", price: n(data.price), qty: n(data.qty) || "1", note: text(data.note) };
+        if (!payImp(rowCost(row), data.pay)) return false;
+        s.cargo.push(row);
+        return true;
+      }
+      // «Річ із довідника» (author, 2026-12-15): a thing of the gear catalogue (data.id of catalogAll) into S.goods; the same
+      // thing at the same price adds to the quantity. pay "1" «Купити за N(к)» from the budget, else «Додати» for free
+      case "gd-add": {
+        const e = catalogAll(false).find((x) => x.id === data.id);
+        if (!e) { toast("Такої речі в довіднику немає"); return false; }
+        const price = Math.max(0, int(e.price));
+        if (!payImp(price, data.pay)) return false;
+        if (!Array.isArray(s.goods)) s.goods = [];
+        const same = s.goods.find((g) => g.name === e.n && int(g.price) === price);
+        if (same) same.qty = String(Math.max(1, int(same.qty, 1)) + 1);
+        else s.goods.push({ name: e.n, price: String(price), qty: "1" });
+        if (String(data.pay) !== "1") toast(`«${e.n}» у вантажі`);
+        return true;
+      }
+      case "gd-del": {
+        if (!s.goods?.[int(data.i, -1)]) return false;
+        s.goods.splice(int(data.i), 1);
+        toast("Річ прибрано");
         return true;
       }
       // «Продати за N(к)» / «Плата за проїзд N(к)» on a row, «Продати все» on the cargo list (data.all): the caps go to the
       // budget, the rows go away; returns the plan (rows and total) for the chat card, false when there is nothing to sell
       case "cg-sell": {
         if (int(s.hpCurrent) === 0) { toast("ОЗ 0 — вантаж знищено: продавати нічого"); return false; }
+        // a thing from the catalogue (data.goods): half its price × quantity, rounded down (author, 2026-12-15)
+        if (data.goods) {
+          const gi = int(data.i, -1);
+          const g = s.goods?.[gi];
+          if (!g || (data.key != null && goodKey(g) !== String(data.key))) return false;
+          const plan = goodSalePlan(s, gi);
+          if (!plan.rows.length) { toast("Продавати нічого"); return false; }
+          s.goods.splice(gi, 1);
+          plan.before = s.budget;
+          s.budget += plan.total;
+          s.manual.budget = true;
+          plan.after = s.budget;
+          return plan;
+        }
         // the row the button was drawn for (data.key): gone or moved → nothing is sold in its place
         if (!data.all && data.key != null && (!s.cargo[int(data.i, -1)] || rowKey(s.cargo[int(data.i, -1)]) !== String(data.key))) return false;
         const plan = salePlan(s, data.all ? { all: true } : { i: int(data.i, -1) });

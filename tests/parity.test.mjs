@@ -30,7 +30,7 @@ needSiblings(["pustelnyky-character-generator/src/app.js", "pustelnyky-character
 const HTML_SRC = new URL("../../pustelnyky-character-generator/src/", import.meta.url);
 const html = ["app.js", "chem.js", "roller.js", "gamedata.js", "template.html"].map((f) => readFileSync(new URL(f, HTML_SRC), "utf8")).join("\n");
 const foundry = [
-  "../templates/actor/character-v2.hbs", "../templates/actor/parts/pust-picker.hbs", "../templates/actor/parts/pust-ko.hbs", "../templates/actor/parts/perk-use.hbs", "../templates/apps/check-panel.hbs",
+  "../templates/actor/character-v2.hbs", "../templates/actor/parts/pust-picker.hbs", "../templates/actor/parts/pust-ko.hbs", "../templates/actor/parts/perk-use.hbs", "../templates/actor/parts/pust-cat-rows.hbs", "../templates/apps/check-panel.hbs",
   "../module/sheets/character-sheet-v2.mjs", "../module/sheets/character-view.mjs", "../module/applications/check-panel.mjs",
 ].map((f) => readFileSync(new URL(f, import.meta.url), "utf8")).join("\n");
 // the check panel's content is drawn by the HTML sheet's own renderer, ported into logic.mjs

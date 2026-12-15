@@ -2051,6 +2051,20 @@
 .pust-caravan .pust-cgc .pust-csum.hurt { color: var(--pu-red); }
 .pust-cgc .pust-cact { display: flex; margin-left: auto; min-width: 0; }
 .pust-cgc .pust-cact:empty { display: none; }
+/* things from the gear catalogue in the cargo's grid (author, 2026-12-15; mockup Б): a grey-blue stripe and paper, «з довідника»,
+   the name and price as text (only the quantity is typed) */
+.pust-cargo-cards > .pust-gc.kind-cat { --gc: #4f6f7d; background: #f3f6f4; }
+.pust-ggc .pust-gc-head > .pust-catchip { flex: none; align-self: center; background: #dbe6ea; border-color: #8fa8b3; color: #2d4954; }
+.pust-ggc .pust-gname-ro { flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; font-size: 14px; line-height: 26px; }
+.pust-ggc .pust-gval { line-height: 26px; }
+.pust-ggc .pust-goutside { margin: 0; font-size: 12px; }
+.pust-cmp-gc.kind-cat { --gc: #4f6f7d; background: #eef3f2; }
+.pust-ccmp-cargo > h3 > .pust-ccmp-cgbtns { display: flex; gap: 4px; margin-left: auto; }
+.wastelanders .pust-ccmp-cargo > h3 > .pust-ccmp-cgbtns > button:not(.header-control) { flex: none; width: auto; height: 24px !important; line-height: 22px !important; padding: 0 8px !important; font-size: 12px !important; text-transform: none; letter-spacing: 0; margin: 0 !important; }
+.pust-ccmp-cargo > .pust-ccat { margin-top: 6px; }
+.pust-caravan .pust-cargo-bar > button.pust-cg-new { margin-left: auto; }
+.pust-caravan .pust-cargo-bar > button.pust-cg-new ~ button.pust-sell { margin-left: 0; }
+.pust-caravan .pust-ccat { margin: 0 0 8px; }
 
 /* Compact sheets' density (author, 2026-12-02: «забагато порожнього між блоками»): one 6 px step between the blocks, the
    flex gap of .pust-compact; the blocks' own margins (6 + 10 px on top of it) and the inner headings' extra space go.

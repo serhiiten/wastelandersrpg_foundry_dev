@@ -140,7 +140,10 @@ export function caravanToState(actor, { withIds = false } = {}) {
     } else if (it.type === "cargo") {
       const price = int(e.price, NaN) === int(sys.price) || (String(e.price ?? "") === "" && !int(sys.price)) ? e.price : String(int(sys.price));
       const qty = int(e.qty, NaN) === int(sys.quantity, 1) ? e.qty : String(int(sys.quantity, 1));
-      S.cargo.push({ ...e, name: rowText(e.name, it.name), kind: "cargo", price: price ?? "", qty: qty ?? "1", note: rowText(e.note, sys.note) });
+      // «не оплачено» (A3) is gone from Foundry (author, 2026-12-15): an old row with `unpaid` is read as bought; the shared
+      // normalize() of the HTML sheet still keeps the key, Foundry drops it here
+      const { unpaid, ...row } = e;
+      S.cargo.push({ ...row, name: rowText(e.name, it.name), kind: "cargo", price: price ?? "", qty: qty ?? "1", note: rowText(e.note, sys.note) });
     } else if (it.type === "passenger") {
       S.cargo.push({ kind: "pass", price: "", qty: "1", note: "", ...e, name: rowText(e.name, it.name) });
     }
@@ -208,6 +211,22 @@ export function salePlan(S, { i = -1, all = false } = {}) {
     if (sum > 0) rows.push({ i: k, name: r.name || "", pass: r.kind === "pass", qty: Math.max(0, int(r.qty, 1)), price: Math.max(0, int(r.price)), far: !!r.far, hurt: !!r.hurt, sum });
   });
   return { rows, total: rows.reduce((t, r) => t + r.sum, 0) };
+}
+
+/**
+ * Foundry only (author, 2026-12-15): things from the gear catalogue in the caravan (S.goods: { name, price, qty }, beside the
+ * cargo, kept in system.engine.extra). They are outside the cargo's limit («Вантаж N / M»), have no «Далека» / «Пошк.», are
+ * sold for half the catalogue's price × quantity, rounded down, and «Продати все» leaves them alone.
+ */
+export const goodSale = (g) => Math.floor((Math.max(0, int(g.price)) * Math.max(0, int(g.qty, 1))) / 2);
+/** What a thing from the catalogue is, for its «Продати» (as rowKey) */
+export const goodKey = (g) => ["good", g.name || "", int(g.price), int(g.qty, 1)].join("|");
+/** «Продати за N(к)» of a thing from the catalogue ({ i }): the plan of salePlan, its row marked `cat` */
+export function goodSalePlan(S, i) {
+  const g = (S.goods || [])[i];
+  const sum = g ? goodSale(g) : 0;
+  const rows = sum > 0 ? [{ i, name: g.name || "", pass: false, cat: true, qty: Math.max(0, int(g.qty, 1)), price: Math.max(0, int(g.price)), far: false, hurt: false, sum }] : [];
+  return { rows, total: sum };
 }
 
 /** Item types the caravan sheet manages */

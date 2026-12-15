@@ -31,7 +31,8 @@ const SAME = {
   vehBrahmin: 'data-act="veh" data-veh="0"', vehTachka: 'data-act="veh" data-veh="1"',
   foldImps: 'data-key="foldImps"',
   addCustomImp: 'data-act="addCustomImp"', addCounter: 'data-act="addCounter"',
-  addCargo: 'data-act="addCargo"', rollRep: 'data-act="rollRep"', luckPanel: 'data-act="rollFate"',
+  // Foundry (author, 2026-12-15): «Купити» opens the window «Купити вантаж», which adds the row (controller addCargo)
+  addCargo: 'data-action="cargoNew"', rollRep: 'data-act="rollRep"', luckPanel: 'data-act="rollFate"',
   rollName: 'data-act="rollName"', rollKarma: 'data-act="rollKarma"', rollBudget: 'data-act="rollBudget"',
   rollImps: 'data-act="rollImps"', btnClear: 'data-act="clear"', btnRandom: 'data-act="random"',
   toastUndo: 'data-action="undo"', btnJsonSave: 'data-action="jsonSave"', jsonFile: 'data-action="jsonOpen"',
@@ -56,7 +57,7 @@ const SAME = {
   "data-cimp-del": 'data-act="cimp-del"', cntName: 'data-k="counters.{{i}}.name"', cntSize: 'data-k="counters.{{i}}.size"',
   cg: 'data-k="cargo.{{i}}.', cimpF: 'data-k="customImps.{{i}}.',
   // stage 6в of the backport (2026-11-25): «Купити / Продати / Плата за проїзд» of a cargo row, «Продати все» (A3)
-  "data-cg-buy": 'data-action="cargoBuy" data-i="{{i}}"', "data-cg-sell": 'data-action="cargoSell" data-i="{{i}}" data-key="{{key}}"',
+  "data-cg-sell": 'data-action="cargoSell" data-i="{{i}}" data-key="{{key}}"',
   cargoSellAll: 'data-action="cargoSell" data-all="1"',
   // «Списати N(к) з бюджету?» (A3, A13): its three ways out, in spend-ask.mjs
   spendPay: { in: SPEND, text: 'action: "pay", label: "Так, списати"' }, spendFree: { in: SPEND, text: 'action: "free", label: "Ні, без списання"' },
@@ -83,6 +84,8 @@ const SKIP = {
   armorType: "тип броні завжди «фізична», не редагується",
   armorReset: "скидання надбавок — «Повернути все до стандартних значень» в «Налаштування → Захист»",
   hpMaxReset: "скидання надбавок — «Повернути все до стандартних значень» в «Налаштування → Захист»",
+  // author, 2026-12-15: Foundry buys a row when it adds it (the window «Купити вантаж») — no «Купити за N(к)» on a card
+  "data-cg-buy": "«Купити за N(к)» на картці прибрано: рядок купується у вікні «Купити вантаж» (рішення автора, 2026-12-15)",
 };
 
 const H = loadHtmlCaravan();
@@ -154,7 +157,9 @@ const STEPS = {
   addCustomImp: [(h) => answer(h, () => h.click("addCustomImp"), "0"), (C) => C.act("addCustomImp", { pay: "0" })],
   cimpPay: [(h) => answer(h, () => h.click("addCustomImp"), "1"), (C) => C.act("addCustomImp", { pay: "1" })],
   addCounter: [(h) => h.click("addCounter"), (C) => C.act("addCounter")],
-  addCargo: [(h) => h.click("addCargo"), (C) => C.act("addCargo")],
+  // the HTML sheet's «+ Рядок» adds a row «not bought» (unpaid); Foundry's «Просто додати» a bought one (author, 2026-12-15):
+  // the HTML side drops the key, as Foundry does when it reads an old row
+  addCargo: [(h) => { h.click("addCargo"); const st = h.getState(); st.cargo.forEach((r) => { delete r.unpaid; }); h.setState(st); }, (C) => C.act("addCargo")],
   rollRep: [(h) => h.click("rollRep"), (C) => C.act("rollRep")],
   rollFate: [(h) => h.click("luckPanel"), (C) => C.act("rollFate")],
   rollName: [(h) => h.click("rollName"), (C) => C.act("rollName")],
@@ -197,9 +202,7 @@ Object.assign(STEPS, {
   sup1: data({ pip: "sup", i: "1" }, "pip", { pip: "sup", i: "1" }),
   impStruct: imp("structure", "1"), impChest: imp("chest", "0"), impTrunk: imp("trunk", "0"), impBed: imp("bed", "0"),
   impDefib: imp("defib", "0"), impFeed: imp("feed", "1"), impArmorPay: imp("armor", "0", "1"), impCabinPay: imp("cabin", "0", "1"),
-  // stage 6в (A3): «Купити за N(к)» paid or free, «Продати» of row 0 (the key the button carries), «Продати все»
-  cgBuyPay: [(h) => answer(h, () => h.clickData({ cgBuy: "0" }), "1"), (C) => C.act("cg-buy", { i: "0", pay: "1" })],
-  cgBuyFree: [(h) => answer(h, () => h.clickData({ cgBuy: "0" }), "0"), (C) => C.act("cg-buy", { i: "0", pay: "0" })],
+  // stage 6в (A3): «Продати» of row 0 (the key the button carries), «Продати все»
   cgSell: [(h) => { const r = h.getState().cargo[0]; sellKey = r ? rowKey(r) : "-"; h.clickData({ cgSell: "0", key: sellKey }); }, (C) => C.act("cg-sell", { i: "0", key: sellKey })],
   cgSellStale: [(h) => h.clickData({ cgSell: "0", key: "cargo|нема|1|1|0|0" }), (C) => C.act("cg-sell", { i: "0", key: "cargo|нема|1|1|0|0" })],
   cgSellAll: [(h) => h.click("cargoSellAll"), (C) => C.act("cg-sell", { all: "1" })],
@@ -227,7 +230,7 @@ Object.assign(STEPS, {
 /** steps that need a row to exist first */
 const NEEDS = {
   seg: "addCounter", cntDel: "addCounter", cntName: "addCounter", cntSize: "addCounter",
-  cgDel: "addCargo", cgBuyPay: "cgPrice", cgBuyFree: "cgPrice", cgSell: "addCargo", cgFar: "addCargo", cgFarOff: "addCargo", cgHurt: "addCargo", cgHurtOff: "addCargo", cgName: "addCargo", cgKind: "addCargo", cgPrice: "addCargo", cgQty: "addCargo", cgNote: "addCargo",
+  cgDel: "addCargo", cgSell: "addCargo", cgFar: "addCargo", cgFarOff: "addCargo", cgHurt: "addCargo", cgHurtOff: "addCargo", cgName: "addCargo", cgKind: "addCargo", cgPrice: "addCargo", cgQty: "addCargo", cgNote: "addCargo",
   cimpDel: "addCustomImp", cimpName: "addCustomImp", cimpDesc: "addCustomImp",
 };
 

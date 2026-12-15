@@ -9,7 +9,8 @@ import { CARAVAN_DEF_LABEL, CARAVAN_DEF_OPTIONS, CARAVAN_DEF_TYPES, caravanDefAu
 
 /** Short damage-type names for the defence chips next to the armour */
 const DEF_SHORT = { phys: "фізична", energy: "енергетична", fire: "вогонь", rad: "радіація", poison: "отрути", psy: "психічна" };
-import { cargoHurtAt, rowCost, rowKey, rowSale, salePlan } from "../rules/caravan-adapter.mjs";
+import { cargoHurtAt, goodKey, goodSale, rowKey, rowSale, salePlan } from "../rules/caravan-adapter.mjs";
+import { catalogList } from "./character-view.mjs";
 import { refillPlan, repairPlan } from "../rules/caravan-range.mjs";
 
 const int = (v, def = 0) => {
@@ -152,11 +153,17 @@ export function buildCaravanView(S, L, ui = {}) {
     cargo: (S.cargo || []).map((r, i) => ({
       i, name: r.name || "", pass: r.kind === "pass", price: r.price ?? "", qty: r.qty ?? "", note: r.note || "",
       far: !!r.far, hurt: !!r.hurt, sum: rowSale(r) || "", key: rowKey(r),
-      // A3 (author, 2026-11-21): «Купити за N(к)» while a row added by hand is not bought yet, then «Продати за N(к)»
-      // (passengers: «Плата за проїзд N(к)»); nothing while the row is worth 0 or the cargo is destroyed (ОЗ 0)
-      buy: r.kind !== "pass" && !!r.unpaid && rowCost(r) > 0 ? rowCost(r) : 0,
-      sell: S.hpCurrent === 0 || (r.kind !== "pass" && r.unpaid) ? 0 : rowSale(r),
+      // every row «Продати за N(к)», a passenger «Плата за проїзд N(к)» (author, 2026-12-15: no «Купити за» on a card any
+      // more); nothing while the row is worth 0 or the cargo is destroyed (ОЗ 0)
+      sell: S.hpCurrent === 0 ? 0 : rowSale(r),
     })),
+    // things from the gear catalogue (author, 2026-12-15; mockup Б): cards in the cargo's grid, outside its limit, half price
+    goods: (S.goods || []).map((g, i) => ({
+      i, name: g.name || "", price: Math.max(0, int(g.price)), qty: g.qty ?? "1", key: goodKey(g),
+      full: Math.max(0, int(g.price)) * Math.max(0, int(g.qty, 1)), many: int(g.qty, 1) > 1,
+      sale: goodSale(g), sell: S.hpCurrent === 0 ? 0 : goodSale(g),
+    })),
+    cargoAny: !!((S.cargo || []).length || (S.goods || []).length),
     // «Продати все»: every cargo row bought (no passengers); off when the cargo is destroyed
     sellAll: S.hpCurrent === 0 ? 0 : salePlan(S, { all: true }).total,
     longHaul: !!S.longHaul,
@@ -164,6 +171,16 @@ export function buildCaravanView(S, L, ui = {}) {
       ? { val: D.cargoVal, cap: D.cargoCap, over: D.cargoVal > D.cargoCap, sale, hurt: (S.cargo || []).some((r) => r.kind !== "pass" && r.hurt), passengers: D.passengers }
       : null,
     cargoCap: D.cargoCap,
+    // «Річ із довідника» (author, 2026-12-15): the character sheet's catalogue (book only), bought from the caravan's budget
+    ...(() => {
+      const caps = Math.max(0, int(S.budget));
+      const buyOf = (price) => {
+        const n = int(price);
+        return n > 0 ? { buy: n, buyShort: n > caps, buyTip: n > caps ? `У бюджеті бракує ${n - caps}(к): треба ${n}(к), є ${caps}(к)` : `Купити: −${n}(к) з бюджету каравану (лишиться ${caps - n}(к))` } : {};
+      };
+      const c = catalogList({ cat: !!ui.cat, catQ: ui.catQ, catSec: ui.catSec, catSort: ui.catSort }, false, buyOf);
+      return { cat: !!ui.cat, catQ: ui.catQ || "", catalog: c.catalog, catSecs: c.catSecs, catSorts: c.catSorts };
+    })(),
 
     counters: (S.counters || []).map((c, i) => ({
       i, name: c.name || "",

@@ -1,6 +1,7 @@
 /**
  * The caravan's money and karma in chat (author, 2026-11-21; A3, A14).
  *   postSaleCard(actor, plan)      «Продати» / «Продати все» / «Плата за проїзд»: what went, for how much, the budget before → after
+ *                                  (a thing from the catalogue tagged «з довідника», author 2026-12-15)
  *   postKarmaChange(actor, was, now)  every change of the karma by hand (−/+, typed, the aspect's list): +N green, −N red,
  *                                  and the karmic aspect when it changes with it
  * The HTML builders are pure (tests/caravan-trade.test.mjs); the cards follow the chat's mode menu (chat.mjs).
@@ -16,7 +17,7 @@ export function saleCardHtml(name, plan) {
   const head = fare ? "плата за проїзд" : "продаж вантажу";
   const rows = plan.rows.map((r) => {
     const what = r.pass ? `Пасажир: ${esc(r.name || "без назви")}` : `${esc(r.name || "без назви")}${r.qty > 1 ? ` ×${r.qty}` : ""}`;
-    const tags = r.pass ? "" : `${r.far ? ' <span class="pust-trade-tag far">далека</span>' : ""}${r.hurt ? ' <span class="pust-trade-tag hurt">пошк.</span>' : ""}`;
+    const tags = r.pass ? "" : `${r.cat ? ' <span class="pust-trade-tag cat">з довідника</span>' : ""}${r.far ? ' <span class="pust-trade-tag far">далека</span>' : ""}${r.hurt ? ' <span class="pust-trade-tag hurt">пошк.</span>' : ""}`;
     return `<li><span>${what}${tags}</span><b>${r.sum}(к)</b></li>`;
   }).join("");
   return `<div class="pust-chat pust-tradecard"><div class="pust-trade-hd"><i class="fa-solid fa-coins"></i>`
