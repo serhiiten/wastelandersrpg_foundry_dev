@@ -80,6 +80,8 @@ if (existsSync(cardsPy)) {
   const gen = [...readFileSync(cardsPy, "utf8").matchAll(/slug="([^"]+)"[\s\S]*?title="([^"]+)"/g)].map((x) => `${x[1]}=${x[2]}`);
   ok(JSON.stringify(gen) === JSON.stringify(towns.map((b) => `${b.slug}=${b.name}`)), "cards = tools/town_bg/cards.py: " + gen.join(", "));
 }
+const edges = new URL("../tools/iso_town/out/webp/edges.json", root);
+if (existsSync(edges)) ok(JSON.stringify(JSON.parse(readFileSync(edges, "utf8")).map((e) => [e.slug, e.title, e.edge])) === JSON.stringify(towns.map((b) => [b.slug, b.name, b.color])), "card colours = tools/iso_town edges.json");
 if (existsSync(new URL("make.py", isoDir))) {
   // the slugs from make.py, each one's name from the docstring of its scene file
   const m2 = /INTERIORS = \(([^)]+)\)/.exec(readFileSync(new URL("make.py", isoDir), "utf8"));
@@ -100,6 +102,7 @@ const size = (p) => { const b = readFileSync(new URL(p, root)); const t = b.toSt
     : t === "VP8X" ? [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]
     : t === "VP8 " ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : []).join("x"); };
 const pictures = [...keys.map((k) => `battle/p${k}`), ...ints.map((b) => `interiors/${b.slug}`), "battle-sand"];
+for (const b of towns) ok(size(`assets/maps/towns/${b.slug}.webp`) === "2000x1500" && size(`assets/maps/towns/${b.slug}-thumb.webp`) === "160x120", `card sizes: ${b.slug}`);
 ok(pictures.length === 41, "41 pictures");
 for (const p of pictures) {
   ok(size(`assets/maps/${p}.webp`) === "2000x1500", `${p} 2000 × 1500: ${size(`assets/maps/${p}.webp`)}`);
@@ -128,7 +131,8 @@ zones.forEach((a, i) => zones.slice(i + 1).forEach((c) => ok(a.r <= c.x || c.r <
 
 // the one-off repair of older worlds: only the old default colour of our own picture
 const own = (k) => B.bgSrc("wastelanders", k);
-ok(Object.keys(B.OLD_COLORS).length === 41, "41 old colours");
+ok(Object.keys(B.OLD_COLORS).length === 61, "61 old colours: 36 places, 4 interiors, sand, 20 cards");
+ok(towns.every((b) => B.OLD_COLORS[b.key] && B.OLD_COLORS[b.key] !== b.color), "every card has its old colour, not the new one");
 for (const [k, c] of Object.entries(B.OLD_COLORS)) {
   ok(B.repairedColor(own(k), c) === B.bgColor(k) && B.repairedColor(own(k), c.toUpperCase()) === B.bgColor(k), "old colour → new: " + k);
   ok(B.repairedColor(own(k), B.bgColor(k)) === null, "new colour stays: " + k);
@@ -136,7 +140,7 @@ for (const [k, c] of Object.entries(B.OLD_COLORS)) {
 ok(B.repairedColor(own("44"), "#123456") === null && B.repairedColor(own("44"), null) === null, "the GM's colour stays");
 ok(B.repairedColor(own("44"), B.OLD_COLORS["13"]) === null, "another picture's old colour is the GM's choice");
 ok(B.repairedColor("worlds/w/cave.webp", B.OLD_COLORS.sand) === null && B.repairedColor("", B.OLD_COLORS.sand) === null, "the GM's picture or none: untouched");
-ok(B.repairedColor(own("town:den"), "#432618") === null, "a photo card: untouched");
+ok(B.repairedColor(own("town:den"), "#432618") === "#663821" && B.repairedColor(own("town:den"), "#123456") === null, "a photo card: old default → new, the GM's colour stays");
 
 // the repair itself (module/helpers/battle-background.mjs) on a stand-in world
 {
@@ -151,9 +155,15 @@ ok(B.repairedColor(own("town:den"), "#432618") === null, "a photo card: untouche
   ok(!old.writes.length && store.battleFrameVersion === 0, "not the active GM: nothing");
   active = true; await H.repairFrameColors();
   ok(JSON.stringify(old.writes) === JSON.stringify([["Level", [{ _id: "L0", "background.color": B.bgColor("44") }]]]), "the old colour is repaired, colour only: " + JSON.stringify(old.writes));
-  ok(!hand.writes.length && !gm.writes.length && store.battleFrameVersion === 1, "the GM's colours stay, the world is marked");
+  ok(!hand.writes.length && !gm.writes.length && store.battleFrameVersion === H.FRAME_VERSION && H.FRAME_VERSION === 2, "the GM's colours stay, the world is marked");
   await H.repairFrameColors();
   ok(old.writes.length === 1, "once per world");
+  // a world already marked 1 (battle maps repaired, cards not yet): the cards follow, what is new or the GM's stays
+  const card = scene([own("town:hub"), B.OLD_COLORS["town:hub"]]), cardHand = scene([own("town:hub"), "#123456"]), done = scene([own("44"), B.bgColor("44")]);
+  globalThis.game.scenes = [card, cardHand, done]; store.battleFrameVersion = 1;
+  await H.repairFrameColors(); await H.repairFrameColors();
+  ok(JSON.stringify(card.writes) === JSON.stringify([["Level", [{ _id: "L0", "background.color": B.bgColor("town:hub") }]]]), "1 → 2: the card's old colour is repaired, once");
+  ok(!cardHand.writes.length && !done.writes.length && store.battleFrameVersion === 2, "1 → 2: the GM's and the new colours stay, the world is marked 2");
 }
 
 console.log(failures ? `${failures} FAILED` : "battle-backgrounds: all ok");

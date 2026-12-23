@@ -43,17 +43,17 @@ export const BATTLE_BACKGROUNDS = PLACE_NAMES.map((n, i) => ({ key: keyOf(i), na
 
 /**
  * Settlement photo cards and interiors (author, 2026-11-23 / 2026-11-25; docs/decisions/map-and-panels.md): never picked by
- * auto. Slugs and names as in tools/town_bg/cards.py and tools/iso_bg/make.py (the test compares them); edge colours
- * printed by those scripts. Cards: 2000 × 1500 lossy WebP, assets/maps/towns/<slug>.webp; interiors: isometric battle maps like
- * the places, assets/maps/interiors/<slug>.webp.
+ * auto. Slugs and names as in tools/town_bg/cards.py and tools/iso_bg/make.py (the test compares them); edge colours: the cards'
+ * from tools/iso_town/export.py (3D cards since 2026-12-23), the interiors' printed by make.py.
+ * Cards: 2000 × 1500 lossy WebP, assets/maps/towns/<slug>.webp; interiors: isometric battle maps like the places, assets/maps/interiors/<slug>.webp.
  */
 const TOWNS = [
-  ["shady-sands", "Шейді Сендс", "#5a4330"], ["new-reno", "Нью-Рино", "#32442c"], ["ghoul-towns", "Міста гулів", "#625950"],
-  ["vaults", "Сховища", "#374967"], ["glow", "Ґлоу", "#7a7466"], ["new-vegas", "Нью-Вегас", "#5a1a1b"], ["fort", "Форт", "#5c412a"],
-  ["pendleton", "База Пендлтон", "#585857"], ["san-francisco", "Сан-Франциско", "#492615"], ["new-arroyo", "Нью-Арройо", "#8b6e48"],
-  ["hub", "Хаб", "#977954"], ["boneyard", "Боніярд", "#5c462e"], ["vault-city", "Волт-Сіті", "#b6b6b2"], ["hoover-dam", "Дамба Гувера", "#757867"],
-  ["broken-hills", "Брокен-Гіллз", "#836948"], ["den", "Ден", "#432618"], ["necropolis", "Некрополіс", "#897d6b"],
-  ["farm-towns", "Фермерські містечка", "#af7668"], ["base-ruins", "Руїни військових баз", "#515241"], ["sierra", "Військова база Сієрра", "#6f6b56"],
+  ["shady-sands", "Шейді Сендс", "#7a4c29"], ["new-reno", "Нью-Рино", "#475245"], ["ghoul-towns", "Міста гулів", "#655a42"],
+  ["vaults", "Сховища", "#46556f"], ["glow", "Ґлоу", "#767a57"], ["new-vegas", "Нью-Вегас", "#6c2d25"], ["fort", "Форт", "#693e20"],
+  ["pendleton", "База Пендлтон", "#5c5846"], ["san-francisco", "Сан-Франциско", "#5c2d1e"], ["new-arroyo", "Нью-Арройо", "#704d28"],
+  ["hub", "Хаб", "#ae844e"], ["boneyard", "Боніярд", "#6d4428"], ["vault-city", "Волт-Сіті", "#adb3b4"], ["hoover-dam", "Дамба Гувера", "#817d5c"],
+  ["broken-hills", "Брокен-Гіллз", "#82643e"], ["den", "Ден", "#663821"], ["necropolis", "Некрополіс", "#796b55"],
+  ["farm-towns", "Фермерські містечка", "#b87257"], ["base-ruins", "Руїни військових баз", "#58563a"], ["sierra", "Військова база Сієрра", "#a89b76"],
 ];
 const INTERIORS = [["bar", "Бар", "#998260"], ["shop", "Крамниця", "#988160"], ["casino", "Казино", "#98815f"], ["clinic", "Клініка", "#998260"]];
 export const TOWN_BACKGROUNDS = TOWNS.map(([slug, name, color]) => ({ key: `town:${slug}`, slug, name, color, group: "towns" }));
@@ -137,8 +137,8 @@ export function isOwnBackground(src) {
 }
 
 /**
- * The frame colours of the pixel backgrounds before 2026-12-23. The colour is written in every scene, so an older world keeps
- * the old one round the new picture until the one-off repair (module/helpers/battle-background.mjs `repairFrameColors`).
+ * The frame colours of the pixel backgrounds and photo cards before 2026-12-23. The colour is written in every scene,
+ * so an older world keeps the old one round the new picture until the one-off repair (module/helpers/battle-background.mjs `repairFrameColors`).
  */
 export const OLD_COLORS = {
   "11": "#68583e", "12": "#7c705f", "13": "#515545", "14": "#9b9179", "15": "#aa9978", "16": "#aa9b76",
@@ -148,6 +148,11 @@ export const OLD_COLORS = {
   "51": "#8a8672", "52": "#3e474a", "53": "#696258", "54": "#55493d", "55": "#5b534a", "56": "#65574a",
   "61": "#504e45", "62": "#726b5b", "63": "#312b27", "64": "#5a5c35", "65": "#5f615c", "66": "#565837",
   "interior:bar": "#807053", "interior:shop": "#7c6d4e", "interior:casino": "#7b6a51", "interior:clinic": "#7c6d5a",
+  "town:shady-sands": "#5a4330", "town:new-reno": "#32442c", "town:ghoul-towns": "#625950", "town:vaults": "#374967",
+  "town:glow": "#7a7466", "town:new-vegas": "#5a1a1b", "town:fort": "#5c412a", "town:pendleton": "#585857",
+  "town:san-francisco": "#492615", "town:new-arroyo": "#8b6e48", "town:hub": "#977954", "town:boneyard": "#5c462e",
+  "town:vault-city": "#b6b6b2", "town:hoover-dam": "#757867", "town:broken-hills": "#836948", "town:den": "#432618",
+  "town:necropolis": "#897d6b", "town:farm-towns": "#af7668", "town:base-ruins": "#515241", "town:sierra": "#6f6b56",
   [SAND]: "#c8ad7f",
 };
 

@@ -105,8 +105,9 @@ Hooks.on("updateScene", (scene, changed, _opts, userId) => {
   syncBattleBackground(scene);
 });
 
-/* ---------- the frame colour in older worlds (author, 2026-12-23: the isometric backgrounds) ---------- */
-export const FRAME_VERSION = 1;
+/* ---------- the frame colour in older worlds (author, 2026-12-23: the isometric backgrounds, the 3D photo cards) ---------- */
+/** 1: the battle maps and interiors; 2: the settlement cards too (a world marked 1 is gone over once more) */
+export const FRAME_VERSION = 2;
 
 /** The updates of one scene's levels: only a colour still equal to the picture's old default one (pure) */
 export function frameUpdates(levels) {
