@@ -1,5 +1,5 @@
 // Battle backgrounds by place (module/rules/battle-backgrounds.mjs). Run: node tests/battle-backgrounds.test.mjs
-import { readFileSync, existsSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync } from "node:fs";
 import * as B from "../module/rules/battle-backgrounds.mjs";
 
 let failures = 0;
@@ -70,25 +70,90 @@ ok(B.wantedBg("town:hub", "Ферма") === "town:hub" && B.wantedBg("interior:b
 // the choices of a scene kind: a «Мапа» scene has no auto, a battle scene no «own»
 ok(B.isBgChoiceFor("battle", "auto") && !B.isBgChoiceFor("battle", "own") && B.isBgChoiceFor("battle", "town:den"), "battle choices");
 ok(B.isBgChoiceFor("map", "own") && !B.isBgChoiceFor("map", "auto") && B.isBgChoiceFor("map", "11") && B.isBgChoiceFor("map", "sand") && B.isBgChoiceFor("map", "interior:bar") && !B.isBgChoiceFor("map", "town:x"), "map choices");
-// a «Мапа» scene's size: a card 2000 × 1500 / 50, a pixel map 4000 × 3000 / 100
+// a «Мапа» scene's size: a card 2000 × 1500 / 50, a battle map 4000 × 3000 / 100
 ok(JSON.stringify(B.bgMapSize("town:vaults")) === '{"width":2000,"height":1500,"grid":50}', "card size");
-for (const k of ["interior:bar", "23", "sand"]) ok(JSON.stringify(B.bgMapSize(k)) === '{"width":4000,"height":3000,"grid":100}', "pixel map size: " + k);
+for (const k of ["interior:bar", "23", "sand"]) ok(JSON.stringify(B.bgMapSize(k)) === '{"width":4000,"height":3000,"grid":100}', "battle map size: " + k);
 
 // the names and slugs are the generators' (workspace tools/, outside the repo: checked when it is there)
-const cardsPy = new URL("../tools/town_bg/cards.py", root), intPy = new URL("../tools/interior_bg/interiors.py", root);
+const cardsPy = new URL("../tools/town_bg/cards.py", root), isoDir = new URL("../tools/iso_bg/", root);
 if (existsSync(cardsPy)) {
   const gen = [...readFileSync(cardsPy, "utf8").matchAll(/slug="([^"]+)"[\s\S]*?title="([^"]+)"/g)].map((x) => `${x[1]}=${x[2]}`);
   ok(JSON.stringify(gen) === JSON.stringify(towns.map((b) => `${b.slug}=${b.name}`)), "cards = tools/town_bg/cards.py: " + gen.join(", "));
 }
-if (existsSync(intPy)) {
-  const m2 = /INTERIORS = \[([^\n]+)\]/.exec(readFileSync(intPy, "utf8"));
-  const gen = m2 ? [...m2[1].matchAll(/\("([a-z]+)", "([^"]+)"/g)].map((x) => `${x[1]}=${x[2]}`) : [];
-  ok(JSON.stringify(gen) === JSON.stringify(ints.map((b) => `${b.slug}=${b.name}`)), "interiors = tools/interior_bg/interiors.py: " + gen.join(", "));
+if (existsSync(new URL("make.py", isoDir))) {
+  // the slugs from make.py, each one's name from the docstring of its scene file
+  const m2 = /INTERIORS = \(([^)]+)\)/.exec(readFileSync(new URL("make.py", isoDir), "utf8"));
+  const title = (slug) => /^"""(.+?)"""/.exec(readFileSync(new URL(`s${slug}.py`, isoDir), "utf8"))?.[1];
+  const gen = m2 ? [...m2[1].matchAll(/'([a-z]+)'/g)].map((x) => `${x[1]}=${title(x[1])}`) : [];
+  ok(JSON.stringify(gen) === JSON.stringify(ints.map((b) => `${b.slug}=${b.name}`)), "interiors = tools/iso_bg: " + gen.join(", "));
 }
 // shipped: always (the files are in the repo)
 for (const [dir, list] of [["towns", towns], ["interiors", ints]]) for (const b of list) {
   ok(existsSync(new URL(`assets/maps/${dir}/${b.slug}.webp`, root)), `file ${dir}/${b.slug}.webp`);
   ok(existsSync(new URL(`assets/maps/${dir}/${b.slug}-thumb.webp`, root)), `file ${dir}/${b.slug}-thumb.webp`);
+}
+
+// the isometric pictures (author, 2026-12-23): sizes. The scene is 4000 × 3000 stretched ×2 from 2000 × 1500; another size
+// would shift nothing but blur or squeeze the picture under the ready zones
+const size = (p) => { const b = readFileSync(new URL(p, root)); const t = b.toString("ascii", 12, 16);
+  return (t === "VP8L" ? [1 + (b.readUInt32LE(21) & 0x3fff), 1 + ((b.readUInt32LE(21) >> 14) & 0x3fff)]
+    : t === "VP8X" ? [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]
+    : t === "VP8 " ? [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff] : []).join("x"); };
+const pictures = [...keys.map((k) => `battle/p${k}`), ...ints.map((b) => `interiors/${b.slug}`), "battle-sand"];
+ok(pictures.length === 41, "41 pictures");
+for (const p of pictures) {
+  ok(size(`assets/maps/${p}.webp`) === "2000x1500", `${p} 2000 × 1500: ${size(`assets/maps/${p}.webp`)}`);
+  const thumb = p === "battle-sand" ? "400x300" : "160x120";
+  ok(size(`assets/maps/${p}-thumb.webp`) === thumb, `${p}-thumb ${thumb}: ${size(`assets/maps/${p}-thumb.webp`)}`);
+}
+
+// the frame colour written into scenes = the table's: «Бойова мапа» and the four «Швидкий старт» battles
+globalThis.CONST ??= { GRID_TYPES: { SQUARE: 1 } };
+const { battleSceneData } = await import("../module/helpers/default-scene.mjs");
+ok(battleSceneData("x").levels[0].background.color === B.SAND_COLOR, "«Бойова мапа» frame colour");
+const qsDir = new URL("src/packs/quickstart/", root);
+const qs = JSON.parse(readFileSync(new URL(encodeURIComponent(readdirSync(qsDir).find((f) => f.endsWith(".json"))), qsDir), "utf8"));
+ok(qs.scenes.length === 4, "4 quick-start scenes");
+for (const s of qs.scenes) for (const l of s.levels) {
+  const key = B.bgKeyOfSrc(l.background.src);
+  ok(key === s.flags["wastelanders-dev"].battleBg && l.background.color === B.bgColor(key), `${s.name}: frame ${l.background.color} = ${B.bgColor(key)}`);
+}
+
+// the town's zones (author, 2026-12-23): eight, on whole cells, inside the picture, none overlapping, ids unique
+const town = qs.scenes.find((s) => s.flags["wastelanders-dev"].battleBg === "44");
+const zones = town.drawings.map((z) => ({ id: z._id, name: z.flags["wastelanders-dev"].battleZone.name, x: z.x, y: z.y, r: z.x + z.shape.width, b: z.y + z.shape.height }));
+ok(zones.length === 8 && new Set(zones.map((z) => z.id)).size === 8 && zones.every((z) => /^[A-Za-z0-9]{16}$/.test(z.id)), "8 zones, own ids");
+for (const z of zones) ok([z.x, z.y, z.r, z.b].every((v) => v % 100 === 0) && z.x >= 200 && z.y >= 200 && z.r <= 4200 && z.b <= 3200, `zone on the picture: ${z.name}`);
+zones.forEach((a, i) => zones.slice(i + 1).forEach((c) => ok(a.r <= c.x || c.r <= a.x || a.b <= c.y || c.b <= a.y, `zones apart: ${a.name} / ${c.name}`)));
+
+// the one-off repair of older worlds: only the old default colour of our own picture
+const own = (k) => B.bgSrc("wastelanders", k);
+ok(Object.keys(B.OLD_COLORS).length === 41, "41 old colours");
+for (const [k, c] of Object.entries(B.OLD_COLORS)) {
+  ok(B.repairedColor(own(k), c) === B.bgColor(k) && B.repairedColor(own(k), c.toUpperCase()) === B.bgColor(k), "old colour → new: " + k);
+  ok(B.repairedColor(own(k), B.bgColor(k)) === null, "new colour stays: " + k);
+}
+ok(B.repairedColor(own("44"), "#123456") === null && B.repairedColor(own("44"), null) === null, "the GM's colour stays");
+ok(B.repairedColor(own("44"), B.OLD_COLORS["13"]) === null, "another picture's old colour is the GM's choice");
+ok(B.repairedColor("worlds/w/cave.webp", B.OLD_COLORS.sand) === null && B.repairedColor("", B.OLD_COLORS.sand) === null, "the GM's picture or none: untouched");
+ok(B.repairedColor(own("town:den"), "#432618") === null, "a photo card: untouched");
+
+// the repair itself (module/helpers/battle-background.mjs) on a stand-in world
+{
+  let active = true; const store = { battleFrameVersion: 0 }; const ready = [];
+  globalThis.Hooks = { on() {}, once: (n, f) => { if (n === "ready") ready.push(f); } };
+  const scene = (...levels) => ({ writes: [], levels: levels.map(([src, color], i) => ({ toObject: () => ({ _id: "L" + i, background: { src, color } }) })), async updateEmbeddedDocuments(t, u) { this.writes.push([t, u]); } });
+  const old = scene([own("44"), B.OLD_COLORS["44"]], [own("13"), "#abcdef"]), hand = scene([own("sand"), "#111111"]), gm = scene(["worlds/w/a.webp", "#c8ad7f"]);
+  globalThis.game = { system: { id: "wastelanders" }, scenes: [old, hand, gm], users: { get activeGM() { return { isSelf: active }; } }, settings: { get: (_s, k) => store[k], set: async (_s, k, v) => { store[k] = v; } } };
+  const H = await import("../module/helpers/battle-background.mjs");
+  ok(ready.length === 1, "the repair runs on ready");
+  active = false; await H.repairFrameColors();
+  ok(!old.writes.length && store.battleFrameVersion === 0, "not the active GM: nothing");
+  active = true; await H.repairFrameColors();
+  ok(JSON.stringify(old.writes) === JSON.stringify([["Level", [{ _id: "L0", "background.color": B.bgColor("44") }]]]), "the old colour is repaired, colour only: " + JSON.stringify(old.writes));
+  ok(!hand.writes.length && !gm.writes.length && store.battleFrameVersion === 1, "the GM's colours stay, the world is marked");
+  await H.repairFrameColors();
+  ok(old.writes.length === 1, "once per world");
 }
 
 console.log(failures ? `${failures} FAILED` : "battle-backgrounds: all ok");

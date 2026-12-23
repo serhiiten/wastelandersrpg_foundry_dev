@@ -80,4 +80,11 @@ export function registerSystemSettings() {
     type: Number,
     default: 0,
   });
+  // the frame colours of the battle backgrounds repaired in this world (module/helpers/battle-background.mjs)
+  game.settings.register(game.system.id, "battleFrameVersion", {
+    scope: "world",
+    config: false,
+    type: Number,
+    default: 0,
+  });
 }

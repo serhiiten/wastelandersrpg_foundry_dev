@@ -9200,7 +9200,7 @@
             "top": 4
           },
           "background": {
-            "color": "#73412d",
+            "color": "#925837",
             "src": "systems/wastelanders-dev/assets/maps/battle/p22.webp",
             "tint": "#ffffff",
             "alphaThreshold": 0.75
@@ -10077,7 +10077,7 @@
             "top": 4
           },
           "background": {
-            "color": "#9b9179",
+            "color": "#9d815a",
             "src": "systems/wastelanders-dev/assets/maps/battle/p14.webp",
             "tint": "#ffffff",
             "alphaThreshold": 0.75
@@ -10601,7 +10601,7 @@
             "top": 4
           },
           "background": {
-            "color": "#a3957c",
+            "color": "#aa8f64",
             "src": "systems/wastelanders-dev/assets/maps/battle/p21.webp",
             "tint": "#ffffff",
             "alphaThreshold": 0.75
@@ -11474,7 +11474,7 @@
             "top": 4
           },
           "background": {
-            "color": "#6f695b",
+            "color": "#7c6b54",
             "src": "systems/wastelanders-dev/assets/maps/battle/p44.webp",
             "tint": "#ffffff",
             "alphaThreshold": 0.75
@@ -11575,12 +11575,12 @@
       },
       "drawings": [
         {
-          "x": 1100,
-          "y": 1100,
+          "x": 900,
+          "y": 600,
           "shape": {
             "type": "r",
-            "width": 600,
-            "height": 700,
+            "width": 1900,
+            "height": 800,
             "radius": null,
             "points": []
           },
@@ -11622,12 +11622,12 @@
           "interface": false
         },
         {
-          "x": 1700,
-          "y": 1000,
+          "x": 1400,
+          "y": 1400,
           "shape": {
             "type": "r",
-            "width": 500,
-            "height": 900,
+            "width": 1900,
+            "height": 600,
             "radius": null,
             "points": []
           },
@@ -11677,12 +11677,12 @@
           "interface": false
         },
         {
-          "x": 2200,
-          "y": 1100,
+          "x": 3300,
+          "y": 1400,
           "shape": {
             "type": "r",
-            "width": 600,
-            "height": 700,
+            "width": 900,
+            "height": 600,
             "radius": null,
             "points": []
           },
@@ -11728,12 +11728,12 @@
           "interface": false
         },
         {
-          "x": 2800,
-          "y": 1200,
+          "x": 2300,
+          "y": 2000,
           "shape": {
             "type": "r",
-            "width": 500,
-            "height": 500,
+            "width": 1900,
+            "height": 1000,
             "radius": null,
             "points": []
           },
@@ -11775,12 +11775,12 @@
           "interface": false
         },
         {
-          "x": 2900,
-          "y": 1700,
+          "x": 700,
+          "y": 2500,
           "shape": {
             "type": "r",
-            "width": 400,
-            "height": 400,
+            "width": 1600,
+            "height": 700,
             "radius": null,
             "points": []
           },
@@ -11822,12 +11822,12 @@
           "interface": false
         },
         {
-          "x": 1700,
-          "y": 1900,
+          "x": 1200,
+          "y": 2000,
           "shape": {
             "type": "r",
-            "width": 500,
-            "height": 300,
+            "width": 1100,
+            "height": 500,
             "radius": null,
             "points": []
           },
@@ -11869,12 +11869,12 @@
           "interface": false
         },
         {
-          "x": 800,
-          "y": 1100,
+          "x": 200,
+          "y": 600,
           "shape": {
             "type": "r",
-            "width": 300,
-            "height": 700,
+            "width": 700,
+            "height": 800,
             "radius": null,
             "points": []
           },
@@ -11907,6 +11907,53 @@
           "levels": [],
           "rotation": 0,
           "bezierFactor": 0,
+          "texture": null,
+          "fontFamily": "",
+          "fontSize": 48,
+          "textColor": "#ffffff",
+          "textAlpha": 1,
+          "locked": false,
+          "interface": false
+        },
+        {
+          "x": 2800,
+          "y": 600,
+          "shape": {
+            "type": "r",
+            "width": 1400,
+            "height": 800,
+            "radius": null,
+            "points": []
+          },
+          "fillType": 1,
+          "fillAlpha": 0.13,
+          "strokeWidth": 4,
+          "strokeAlpha": 1,
+          "text": "",
+          "hidden": false,
+          "sort": -100,
+          "flags": {
+            "wastelanders-dev": {
+              "battleZone": {
+                "name": "В'їзд до містечка",
+                "color": "yellow",
+                "aspects": [
+                  {
+                    "t": "вирва посеред дороги",
+                    "inv": 0
+                  }
+                ]
+              }
+            }
+          },
+          "_id": "vIzdDoMistechka1",
+          "author": "Q7y8FlWTLEO5p3ye",
+          "elevation": 0,
+          "levels": [],
+          "rotation": 0,
+          "bezierFactor": 0,
+          "fillColor": "#cc4e28",
+          "strokeColor": "#cc4e28",
           "texture": null,
           "fontFamily": "",
           "fontSize": 48,

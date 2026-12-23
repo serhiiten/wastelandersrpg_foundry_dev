@@ -1,8 +1,9 @@
 /**
  * Battle backgrounds by place (author, 2026-11-18) — pure data and matching, no Foundry globals.
  * Every place of the wiki table «Об'єкти та місця в Пустці» (2d6: 11…66, the terminal's `places`, same order) has a
- * procedural background (tools/battle_bg/bg_places.py): assets/maps/battle/pNN.webp, 2000 × 1500 = 40 × 30 cells, stretched
- * ×2 on the battle scene like battle-sand.webp, and pNN-thumb.webp for the picker. The scene's choice is the flag `battleBg`:
+ * background drawn in the isometric view of Fallout 1/2 (author, 2026-12-23; tools/iso_bg/make.py, own models and path tracer):
+ * assets/maps/battle/pNN.webp, lossy WebP, 2000 × 1500 = 40 × 30 cells, stretched ×2 on the battle scene like
+ * battle-sand.webp, and pNN-thumb.webp for the picker. The scene's choice is the flag `battleBg`:
  * "auto" (none) — by the shared «Місце», a place of no background → sand; "sand"; or a place's number.
  * Since 2026-11-25 also a settlement card "town:<slug>" or an interior "interior:<slug>" (never by auto), and on «Мапа»
  * scenes (not «Мапа Пустки») the same flag with "own" in place of auto.
@@ -24,17 +25,17 @@ export const keyOf = (i) => `${Math.floor(i / 6) + 1}${(i % 6) + 1}`;
 export const AUTO = "auto";
 export const SAND = "sand";
 export const SAND_NAME = "Стандартний (пісок)";
-export const SAND_COLOR = "#c8ad7f";
+export const SAND_COLOR = "#af9369";
 
 /** The colour around the scene (its padding) per background: the picture's edge, so a dark place has no light frame */
 const EDGE = {
-  // printed by tools/battle_bg/bg_places.py --full (the pictures' edge colours); a missing one falls back to sand
-  "11": "#68583e", "12": "#7c705f", "13": "#515545", "14": "#9b9179", "15": "#aa9978", "16": "#aa9b76",
-  "21": "#a3957c", "22": "#73412d", "23": "#6f787c", "24": "#38332d", "25": "#817b6b", "26": "#969b96",
-  "31": "#35342c", "32": "#887560", "33": "#8a887c", "34": "#72664c", "35": "#7d7769", "36": "#aa9775",
-  "41": "#56544b", "42": "#897e63", "43": "#5b4534", "44": "#6f695b", "45": "#847968", "46": "#3b3b26",
-  "51": "#8a8672", "52": "#3e474a", "53": "#696258", "54": "#55493d", "55": "#5b534a", "56": "#65574a",
-  "61": "#504e45", "62": "#726b5b", "63": "#312b27", "64": "#5a5c35", "65": "#5f615c", "66": "#565837",
+  // printed by tools/iso_bg/make.py --write (the pictures' edge colours); a missing one falls back to sand
+  "11": "#988455", "12": "#9f8563", "13": "#635a45", "14": "#9d815a", "15": "#aa8d62", "16": "#b19669",
+  "21": "#aa8f64", "22": "#925837", "23": "#383530", "24": "#67543f", "25": "#585144", "26": "#9a8c6d",
+  "31": "#565448", "32": "#a0835f", "33": "#988d77", "34": "#948056", "35": "#94846a", "36": "#a88a5f",
+  "41": "#948064", "42": "#a3885f", "43": "#9b7550", "44": "#7c6b54", "45": "#a69571", "46": "#5e5e35",
+  "51": "#8e8066", "52": "#797867", "53": "#8f7f67", "54": "#977f5f", "55": "#6d6554", "56": "#917556",
+  "61": "#958569", "62": "#8b7e5d", "63": "#6b6757", "64": "#51512c", "65": "#8e816a", "66": "#837943",
 };
 
 /** The 36 backgrounds: { key, name, color } (the vault's «(d100)» dropped from the shown name) */
@@ -42,9 +43,9 @@ export const BATTLE_BACKGROUNDS = PLACE_NAMES.map((n, i) => ({ key: keyOf(i), na
 
 /**
  * Settlement photo cards and interiors (author, 2026-11-23 / 2026-11-25; docs/decisions/map-and-panels.md): never picked by
- * auto. Slugs and names as in tools/town_bg/cards.py and tools/interior_bg/interiors.py (the test compares them); edge colours
- * printed by those scripts. Cards: 2000 × 1500 lossy WebP, assets/maps/towns/<slug>.webp; interiors: pixel battle maps like the
- * places, assets/maps/interiors/<slug>.webp.
+ * auto. Slugs and names as in tools/town_bg/cards.py and tools/iso_bg/make.py (the test compares them); edge colours
+ * printed by those scripts. Cards: 2000 × 1500 lossy WebP, assets/maps/towns/<slug>.webp; interiors: isometric battle maps like
+ * the places, assets/maps/interiors/<slug>.webp.
  */
 const TOWNS = [
   ["shady-sands", "Шейді Сендс", "#5a4330"], ["new-reno", "Нью-Рино", "#32442c"], ["ghoul-towns", "Міста гулів", "#625950"],
@@ -54,7 +55,7 @@ const TOWNS = [
   ["broken-hills", "Брокен-Гіллз", "#836948"], ["den", "Ден", "#432618"], ["necropolis", "Некрополіс", "#897d6b"],
   ["farm-towns", "Фермерські містечка", "#af7668"], ["base-ruins", "Руїни військових баз", "#515241"], ["sierra", "Військова база Сієрра", "#6f6b56"],
 ];
-const INTERIORS = [["bar", "Бар", "#807053"], ["shop", "Крамниця", "#7c6d4e"], ["casino", "Казино", "#7b6a51"], ["clinic", "Клініка", "#7c6d5a"]];
+const INTERIORS = [["bar", "Бар", "#998260"], ["shop", "Крамниця", "#988160"], ["casino", "Казино", "#98815f"], ["clinic", "Клініка", "#998260"]];
 export const TOWN_BACKGROUNDS = TOWNS.map(([slug, name, color]) => ({ key: `town:${slug}`, slug, name, color, group: "towns" }));
 export const INTERIOR_BACKGROUNDS = INTERIORS.map(([slug, name, color]) => ({ key: `interior:${slug}`, slug, name, color, group: "interiors" }));
 
@@ -97,7 +98,7 @@ export const isBgChoiceFor = (kind, v) => (kind === "map" ? v === OWN || v === S
 
 /**
  * The size a «Мапа» scene takes with a background (author, 2026-11-25): a photo card 2000 × 1500 with grid 50 (the card is
- * the old 4000 × 3000 / 100 halved, tokens keep their share of it); a pixel map (place, sand, interior) 4000 × 3000 / 100 like
+ * the old 4000 × 3000 / 100 halved, tokens keep their share of it); a battle map (place, sand, interior) 4000 × 3000 / 100 like
  * the battle scene, so a token is one cell. Battle scenes never change size.
  */
 export const bgMapSize = (key) => (bgGroup(key) === "towns" ? { width: 2000, height: 1500, grid: 50 } : { width: 4000, height: 3000, grid: 100 });
@@ -133,4 +134,27 @@ export function bgKeyOfSrc(src) {
 export function isOwnBackground(src) {
   if (!src) return true;
   return bgKeyOfSrc(src) !== null;
+}
+
+/**
+ * The frame colours of the pixel backgrounds before 2026-12-23. The colour is written in every scene, so an older world keeps
+ * the old one round the new picture until the one-off repair (module/helpers/battle-background.mjs `repairFrameColors`).
+ */
+export const OLD_COLORS = {
+  "11": "#68583e", "12": "#7c705f", "13": "#515545", "14": "#9b9179", "15": "#aa9978", "16": "#aa9b76",
+  "21": "#a3957c", "22": "#73412d", "23": "#6f787c", "24": "#38332d", "25": "#817b6b", "26": "#969b96",
+  "31": "#35342c", "32": "#887560", "33": "#8a887c", "34": "#72664c", "35": "#7d7769", "36": "#aa9775",
+  "41": "#56544b", "42": "#897e63", "43": "#5b4534", "44": "#6f695b", "45": "#847968", "46": "#3b3b26",
+  "51": "#8a8672", "52": "#3e474a", "53": "#696258", "54": "#55493d", "55": "#5b534a", "56": "#65574a",
+  "61": "#504e45", "62": "#726b5b", "63": "#312b27", "64": "#5a5c35", "65": "#5f615c", "66": "#565837",
+  "interior:bar": "#807053", "interior:shop": "#7c6d4e", "interior:casino": "#7b6a51", "interior:clinic": "#7c6d5a",
+  [SAND]: "#c8ad7f",
+};
+
+/** The new frame colour of a scene that shows our picture with its old default colour; null: nothing to repair (the GM's own
+ * colour, another picture, already new) */
+export function repairedColor(src, color) {
+  const key = src ? bgKeyOfSrc(src) : null;
+  const old = key === null ? undefined : OLD_COLORS[key];
+  return old && String(color ?? "").toLowerCase() === old ? bgColor(key) : null;
 }

@@ -1,4 +1,5 @@
 import { activeGmHere } from "./main-window.mjs";
+import { SAND_COLOR } from "../rules/battle-backgrounds.mjs";
 /**
  * «Мапа Пустки» — the system's default scene (author, 2026-11-14).
  *
@@ -103,8 +104,8 @@ export async function ensureMapScene() {
 }
 
 /* ---------- «Бойова мапа» — the second default scene (author, 2026-11-14) ----------
- * Light sand (assets/maps/battle-sand.webp, tools/make_battle_bg.py) with a dark brown grid, 40 × 30 cells of 100 px, for
- * the battle's zones and tokens: zones are drawn on it (module/canvas/battle-zones.mjs), the panel «Битва» shows on it
+ * Sand (assets/maps/battle-sand.webp, isometric since 2026-12-23, tools/iso_bg/make.py) with a dark brown grid, 40 × 30 cells
+ * of 100 px, for the battle's zones and tokens: zones are drawn on it (module/canvas/battle-zones.mjs), the panel «Битва» shows on it
  * (map-dock.mjs). A world gets it once, not activated (the GM switches to it when a fight starts); deleted, it stays deleted. */
 export const BATTLE_SCENE_VERSION = 2;
 export const BATTLE_CELL = 100;
@@ -130,7 +131,7 @@ export function battleSceneData(systemId) {
       _id: BATTLE_LEVEL_ID,
       name: "Бойова мапа",
       elevation: { bottom: 0, top: 4 },
-      background: { color: "#c8ad7f", src, tint: "#ffffff", alphaThreshold: 0.75 },
+      background: { color: SAND_COLOR, src, tint: "#ffffff", alphaThreshold: 0.75 },
       foreground: { src: null, tint: "#ffffff", alphaThreshold: 0.75 },
       textures: { anchorX: 0.5, anchorY: 0.5, offsetX: 0, offsetY: 0, fit: "fill", scaleX: 1, scaleY: 1, rotation: 0 },
     }],

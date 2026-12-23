@@ -10,12 +10,12 @@
  *
  * «Мапа» scenes (author, 2026-11-25; not «Мапа Пустки», which keeps its own picture, grid and layers): the same flag, but no
  * auto — "own" (also unset) changes nothing; a background sets the scene's size and grid too (`bgMapSize`: a card
- * 2000 × 1500 / 50, a pixel map 4000 × 3000 / 100), tokens, drawings and walls moved with it (`autoReposition`). The old
+ * 2000 × 1500 / 50, a battle map 4000 × 3000 / 100), tokens, drawings and walls moved with it (`autoReposition`). The old
  * picture and size are not kept (Fable's verdict: a snapshot goes stale, scaling back rounds).
  */
-import { AUTO, OWN, wantedBg, bgSrc, bgThumb, bgColor, bgMapSize, bgKeyOfSrc, isOwnBackground, isBgChoiceFor } from "../rules/battle-backgrounds.mjs";
+import { AUTO, OWN, wantedBg, bgSrc, bgThumb, bgColor, bgMapSize, bgKeyOfSrc, isOwnBackground, isBgChoiceFor, repairedColor } from "../rules/battle-backgrounds.mjs";
 import { isBattleScene } from "./default-scene.mjs";
-import { mine } from "./main-window.mjs";
+import { activeGmHere, mine } from "./main-window.mjs";
 
 const sys = () => game.system.id;
 const FLAG = "battleBg";
@@ -104,3 +104,25 @@ Hooks.on("updateScene", (scene, changed, _opts, userId) => {
   if (!f || !(FLAG in f || `-=${FLAG}` in f)) return;
   syncBattleBackground(scene);
 });
+
+/* ---------- the frame colour in older worlds (author, 2026-12-23: the isometric backgrounds) ---------- */
+export const FRAME_VERSION = 1;
+
+/** The updates of one scene's levels: only a colour still equal to the picture's old default one (pure) */
+export function frameUpdates(levels) {
+  return levels
+    .map((l) => ({ _id: l._id, color: repairedColor(l.background?.src, l.background?.color) }))
+    .filter((u) => u.color)
+    .map((u) => ({ _id: u._id, "background.color": u.color }));
+}
+
+/** Once per world, by the active GM: the new pictures' frame colours; a colour the GM changed stays */
+export async function repairFrameColors() {
+  if (!activeGmHere() || (game.settings.get(sys(), "battleFrameVersion") ?? 0) >= FRAME_VERSION) return;
+  for (const scene of game.scenes) {
+    const updates = frameUpdates(scene.levels.map((l) => l.toObject()));
+    if (updates.length) await scene.updateEmbeddedDocuments("Level", updates);
+  }
+  await game.settings.set(sys(), "battleFrameVersion", FRAME_VERSION);
+}
+Hooks.once("ready", () => { repairFrameColors().catch((err) => console.warn("Пустельники | battle frame colours", err)); });
