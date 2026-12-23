@@ -116,15 +116,16 @@ const { battleSceneData } = await import("../module/helpers/default-scene.mjs");
 ok(battleSceneData("x").levels[0].background.color === B.SAND_COLOR, "«Бойова мапа» frame colour");
 const qsDir = new URL("src/packs/quickstart/", root);
 const qs = JSON.parse(readFileSync(new URL(encodeURIComponent(readdirSync(qsDir).find((f) => f.endsWith(".json"))), qsDir), "utf8"));
+const SYS = JSON.parse(readFileSync(new URL("system.json", root), "utf8")).id; // the stable tree has its own id
 ok(qs.scenes.length === 4, "4 quick-start scenes");
 for (const s of qs.scenes) for (const l of s.levels) {
   const key = B.bgKeyOfSrc(l.background.src);
-  ok(key === s.flags["wastelanders-dev"].battleBg && l.background.color === B.bgColor(key), `${s.name}: frame ${l.background.color} = ${B.bgColor(key)}`);
+  ok(key === s.flags[SYS].battleBg && l.background.color === B.bgColor(key), `${s.name}: frame ${l.background.color} = ${B.bgColor(key)}`);
 }
 
 // the town's zones (author, 2026-12-23): eight, on whole cells, inside the picture, none overlapping, ids unique
-const town = qs.scenes.find((s) => s.flags["wastelanders-dev"].battleBg === "44");
-const zones = town.drawings.map((z) => ({ id: z._id, name: z.flags["wastelanders-dev"].battleZone.name, x: z.x, y: z.y, r: z.x + z.shape.width, b: z.y + z.shape.height }));
+const town = qs.scenes.find((s) => s.flags[SYS].battleBg === "44");
+const zones = town.drawings.map((z) => ({ id: z._id, name: z.flags[SYS].battleZone.name, x: z.x, y: z.y, r: z.x + z.shape.width, b: z.y + z.shape.height }));
 ok(zones.length === 8 && new Set(zones.map((z) => z.id)).size === 8 && zones.every((z) => /^[A-Za-z0-9]{16}$/.test(z.id)), "8 zones, own ids");
 for (const z of zones) ok([z.x, z.y, z.r, z.b].every((v) => v % 100 === 0) && z.x >= 200 && z.y >= 200 && z.r <= 4200 && z.b <= 3200, `zone on the picture: ${z.name}`);
 zones.forEach((a, i) => zones.slice(i + 1).forEach((c) => ok(a.r <= c.x || c.r <= a.x || a.b <= c.y || c.b <= a.y, `zones apart: ${a.name} / ${c.name}`)));
