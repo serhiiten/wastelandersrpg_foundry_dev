@@ -49,11 +49,11 @@ export const BATTLE_BACKGROUNDS = PLACE_NAMES.map((n, i) => ({ key: keyOf(i), na
  */
 const TOWNS = [
   ["shady-sands", "Шейді Сендс", "#7a4c29"], ["new-reno", "Нью-Рино", "#475245"], ["ghoul-towns", "Міста гулів", "#655a42"],
-  ["vaults", "Сховища", "#46556f"], ["glow", "Ґлоу", "#767a57"], ["new-vegas", "Нью-Вегас", "#6c2d25"], ["fort", "Форт", "#693e20"],
-  ["pendleton", "База Пендлтон", "#5c5846"], ["san-francisco", "Сан-Франциско", "#5c2d1e"], ["new-arroyo", "Нью-Арройо", "#704d28"],
-  ["hub", "Хаб", "#ae844e"], ["boneyard", "Боніярд", "#6d4428"], ["vault-city", "Волт-Сіті", "#adb3b4"], ["hoover-dam", "Дамба Гувера", "#817d5c"],
+  ["vaults", "Сховища", "#46556f"], ["glow", "Ґлоу", "#737652"], ["new-vegas", "Нью-Вегас", "#6c2d25"], ["fort", "Форт", "#693e20"],
+  ["pendleton", "База Пендлтон", "#5b5846"], ["san-francisco", "Сан-Франциско", "#5e3020"], ["new-arroyo", "Нью-Арройо", "#704d28"],
+  ["hub", "Хаб", "#ad824d"], ["boneyard", "Боніярд", "#6d4428"], ["vault-city", "Волт-Сіті", "#adb3b4"], ["hoover-dam", "Дамба Гувера", "#817e5e"],
   ["broken-hills", "Брокен-Гіллз", "#82643e"], ["den", "Ден", "#663821"], ["necropolis", "Некрополіс", "#796b55"],
-  ["farm-towns", "Фермерські містечка", "#b87257"], ["base-ruins", "Руїни військових баз", "#58563a"], ["sierra", "Військова база Сієрра", "#a89b76"],
+  ["farm-towns", "Фермерські містечка", "#ba7257"], ["base-ruins", "Руїни військових баз", "#59563a"], ["sierra", "Військова база Сієрра", "#a89b76"],
 ];
 const INTERIORS = [["bar", "Бар", "#998260"], ["shop", "Крамниця", "#988160"], ["casino", "Казино", "#98815f"], ["clinic", "Клініка", "#998260"]];
 export const TOWN_BACKGROUNDS = TOWNS.map(([slug, name, color]) => ({ key: `town:${slug}`, slug, name, color, group: "towns" }));
